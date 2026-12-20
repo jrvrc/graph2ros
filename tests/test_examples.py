@@ -4,6 +4,7 @@ import ast
 import json
 import re
 import shutil
+import struct
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -125,8 +126,16 @@ def test_docs_assets_exist_and_graph_svg_has_light_background(asset: str) -> Non
     png = assets / f"{asset}_robot.png"
     svg = assets / f"{asset}_graph.svg"
     assert png.is_file()
-    assert png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    png_bytes = png.read_bytes()
+    assert png_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+    png_width, png_height = struct.unpack(">II", png_bytes[16:24])
+    assert (png_width, png_height) == (800, 600)
     assert svg.is_file()
     svg_text = svg.read_text(encoding="utf-8")
     assert "<svg" in svg_text
     assert "polygon fill=\"white\"" in svg_text
+    match = re.search(r'<svg width="([0-9.]+)pt" height="([0-9.]+)pt"', svg_text)
+    assert match is not None
+    width_pt, height_pt = float(match.group(1)), float(match.group(2))
+    assert width_pt < 5000 and height_pt < 5000
+    assert max(width_pt / height_pt, height_pt / width_pt) < 3.5

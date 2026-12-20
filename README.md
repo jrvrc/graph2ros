@@ -77,20 +77,24 @@ graph2ros diff build/diff_drive/robot_manifest.json desired.dot --output plan.js
 
 ## Tested Open-Source Robots
 
-Each example below is validated against an upstream open-source ROS 2 robot description (`xacro` expansion, kinematic/TF tree, `<ros2_control>` interfaces, and controllers). Click any robot name for its DOT source, parity notes, and attribution.
+Each example below is validated against an upstream open-source ROS 2 robot description (`xacro` expansion, kinematic/TF tree, `<ros2_control>` interfaces, and controllers). Click any robot name for its DOT source, parity notes, and attribution. Click a graph preview (or the link below it) to open the full-size SVG.
 
-| Robot | Real / Upstream Robot | `graph2ros` Graph (DOT → SVG) |
-| :--- | :---: | :---: |
-| **[`ros2_control` DiffBot](examples/ros2_control_diffbot/README.md)**<br>2WD diff-drive • mock hardware • Apache-2.0 | <img src="docs/assets/ros2_control_diffbot_robot.png" width="320" alt="ros2_control DiffBot"> | <img src="docs/assets/ros2_control_diffbot_graph.svg" width="460" alt="DiffBot DOT graph"> |
-| **[TurtleBot3 Waffle Pi](examples/turtlebot3_waffle_pi/README.md)**<br>Diff-drive • LiDAR + IMU + Camera • Apache-2.0 | <img src="docs/assets/turtlebot3_waffle_pi_robot.png" width="320" alt="TurtleBot3 Waffle Pi"> | <img src="docs/assets/turtlebot3_waffle_pi_graph.svg" width="460" alt="TurtleBot3 Waffle Pi DOT graph"> |
-| **[Universal Robots UR5e](examples/ur5e/README.md)**<br>6-DoF arm • revolute chain + limits • BSD-3-Clause | <img src="docs/assets/ur5e_robot.png" width="320" alt="UR5e 6-DoF arm"> | <img src="docs/assets/ur5e_graph.svg" width="460" alt="UR5e DOT graph"> |
+| Robot | `graph2ros` Graph (DOT → SVG) |
+| :--- | :---: |
+| **[`ros2_control` DiffBot](examples/ros2_control_diffbot/README.md)**<br>2WD diff-drive • mock hardware • Apache-2.0<br><br><img src="docs/assets/ros2_control_diffbot_robot.png" width="260" alt="ros2_control DiffBot"><br><sub>Rendered from upstream URDF visual primitives</sub> | <a href="docs/assets/ros2_control_diffbot_graph.svg"><img src="docs/assets/ros2_control_diffbot_graph.svg" width="540" alt="DiffBot DOT graph"></a><br>[View full-size SVG](docs/assets/ros2_control_diffbot_graph.svg) |
+| **[TurtleBot3 Waffle Pi](examples/turtlebot3_waffle_pi/README.md)**<br>Diff-drive • LiDAR + IMU + Camera • Apache-2.0<br><br><img src="docs/assets/turtlebot3_waffle_pi_robot.png" width="260" alt="TurtleBot3 Waffle Pi"><br><sub>Rendered from upstream visual STL meshes</sub> | <a href="docs/assets/turtlebot3_waffle_pi_graph.svg"><img src="docs/assets/turtlebot3_waffle_pi_graph.svg" width="540" alt="TurtleBot3 Waffle Pi DOT graph"></a><br>[View full-size SVG](docs/assets/turtlebot3_waffle_pi_graph.svg) |
+| **[Universal Robots UR5e](examples/ur5e/README.md)**<br>6-DoF arm • revolute chain + limits • BSD-3-Clause<br><br><img src="docs/assets/ur5e_robot.png" width="260" alt="UR5e 6-DoF arm"><br><sub>Rendered from upstream visual Collada meshes</sub> | <a href="docs/assets/ur5e_graph.svg"><img src="docs/assets/ur5e_graph.svg" width="540" alt="UR5e DOT graph"></a><br>[View full-size SVG](docs/assets/ur5e_graph.svg) |
 
-The example robot PNGs were rendered locally from the upstream URDFs/meshes
-with temporary Python tooling; no upstream photos or screenshots are vendored.
-See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for upstream repository
-attribution and licenses. The documentation graph SVGs use an explicit white
-background and dark text so they remain readable on GitHub light and dark
-themes.
+The example robot PNGs were rendered locally with VTK from the expanded upstream
+URDF **visual** geometry only — primitive visuals for DiffBot, visual STL meshes
+for TurtleBot3, and visual Collada `.dae` meshes with their embedded material
+colors for UR5e — using smooth normals, studio lighting, anti-aliasing, and a
+soft ground shadow. No upstream URDFs, meshes, photos, or screenshots are
+vendored; upstream collision geometry is not rendered. See
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for upstream repository
+attribution, pinned commits, and licenses. The documentation graph SVGs use an
+explicit white background and dark text so they remain readable on GitHub light
+and dark themes.
 
 ## DOT conventions
 

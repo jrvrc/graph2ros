@@ -5,7 +5,7 @@ Minimal two-wheel differential-drive mobile base with mock hardware,
 
 | Upstream robot (locally rendered) | `graph2ros` DOT graph |
 | :---: | :---: |
-| <img src="../../docs/assets/ros2_control_diffbot_robot.png" width="320" alt="ros2_control DiffBot rendered from upstream URDF primitives"> | <img src="../../docs/assets/ros2_control_diffbot_graph.svg" width="460" alt="DiffBot DOT graph"> |
+| <a href="../../docs/assets/ros2_control_diffbot_robot.png"><img src="../../docs/assets/ros2_control_diffbot_robot.png" width="280" alt="ros2_control DiffBot rendered from upstream URDF visual primitives"></a> | <a href="../../docs/assets/ros2_control_diffbot_graph.svg"><img src="../../docs/assets/ros2_control_diffbot_graph.svg" width="540" alt="DiffBot DOT graph"></a><br>[View full-size SVG](../../docs/assets/ros2_control_diffbot_graph.svg) |
 
 ## Upstream source
 
@@ -15,9 +15,11 @@ Minimal two-wheel differential-drive mobile base with mock hardware,
   `ros2_control_demo_description/diffbot`)
 - **License:** Apache-2.0
 - **Robot image:** `docs/assets/ros2_control_diffbot_robot.png` was rendered
-  locally from the expanded upstream `diffbot.urdf.xacro`
-  (`use_mock_hardware:=true`) primitive box/cylinder/sphere geometry. No
-  upstream screenshot or binary asset is vendored in this repository.
+  locally with VTK from the expanded upstream `diffbot.urdf.xacro`
+  (`use_mock_hardware:=true`) `<visual>` primitives only (orange box, black
+  cylinder wheels, white sphere casters; `<collision>` geometry not used).
+  Upstream `example_2/doc/diffbot.png` is a dark RViz screenshot, so it was not
+  reused. No upstream screenshot or binary asset is vendored in this repository.
 
 ## Parity check (upstream vs. `graph2ros`)
 

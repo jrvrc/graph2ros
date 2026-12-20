@@ -1,10 +1,10 @@
 digraph turtlebot3_waffle_pi {
-  graph [bgcolor="white", rankdir=LR, ranksep="0.65", nodesep="0.35", pad="0.3", fontname="Helvetica"];
-  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=9, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
-  edge  [fontname="Helvetica", fontsize=8, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
+  graph [bgcolor="white", rankdir=LR, pad="0.2", nodesep="0.35", ranksep="0.45", fontname="Helvetica"];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
+  edge  [fontname="Helvetica", fontsize=10, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
 
   subgraph cluster_body {
-    label="Chassis / TF tree (turtlebot3_description)";
+    label="Chassis / TF tree\n(turtlebot3_description)";
     style="rounded,dashed";
     color="#94a3b8";
     fontcolor="#334155";
@@ -20,7 +20,7 @@ digraph turtlebot3_waffle_pi {
     ];
 
     base_link [
-      label="base_link\nbox 0.266 × 0.266 × 0.094 m\nmass 1.373 kg",
+      label="base_link\nbox 266 × 266 × 94 mm\nmass 1.373 kg",
       kind="link",
       parent="base_footprint",
       frame="base_link",
@@ -34,7 +34,7 @@ digraph turtlebot3_waffle_pi {
     ];
 
     caster_back_right_link [
-      label="caster_back_right_link\nfixed • box 0.030 × 0.009 × 0.020 m",
+      label="caster_back_right_link\nfixed • box 30 × 9 × 20 mm",
       kind="link",
       parent="base_link",
       frame="caster_back_right_link",
@@ -48,7 +48,7 @@ digraph turtlebot3_waffle_pi {
     ];
 
     caster_back_left_link [
-      label="caster_back_left_link\nfixed • box 0.030 × 0.009 × 0.020 m",
+      label="caster_back_left_link\nfixed • box 30 × 9 × 20 mm",
       kind="link",
       parent="base_link",
       frame="caster_back_left_link",
@@ -63,14 +63,14 @@ digraph turtlebot3_waffle_pi {
   }
 
   subgraph cluster_actuators {
-    label="Actuators (Dynamixel wheels via turtlebot3_node)";
+    label="Actuators\n(Dynamixel wheels)";
     style="rounded,dashed";
     color="#fdba74";
     fontcolor="#9a3412";
     fontname="Helvetica";
 
     wheel_left_link [
-      label="wheel_left_link\ncontinuous • axis Z\nr = 0.033 m • w = 0.018 m",
+      label="wheel_left_link\ncontinuous • axis Z\nr 0.033 m • w 0.018 m",
       kind="tb3_wheel",
       parent="base_link",
       frame="wheel_left_link",
@@ -87,7 +87,7 @@ digraph turtlebot3_waffle_pi {
     ];
 
     wheel_right_link [
-      label="wheel_right_link\ncontinuous • axis Z\nr = 0.033 m • w = 0.018 m",
+      label="wheel_right_link\ncontinuous • axis Z\nr 0.033 m • w 0.018 m",
       kind="tb3_wheel",
       parent="base_link",
       frame="wheel_right_link",
@@ -105,14 +105,14 @@ digraph turtlebot3_waffle_pi {
   }
 
   subgraph cluster_sensors {
-    label="Sensors (LiDAR + IMU + RGB camera)";
+    label="Sensors\n(LiDAR + IMU + RGB camera)";
     style="rounded,dashed";
     color="#86efac";
     fontcolor="#166534";
     fontname="Helvetica";
 
     base_scan [
-      label="base_scan\nLiDAR (LDS-01) • cylinder r 0.055 m\n/scan • LaserScan • best_effort",
+      label="base_scan\nLiDAR (LDS-01)\n/scan • best_effort",
       kind="lidar",
       parent="base_link",
       frame="base_scan",
@@ -131,7 +131,7 @@ digraph turtlebot3_waffle_pi {
     ];
 
     imu_link [
-      label="imu_link\nIMU frame (published by turtlebot3_node)\n/imu • Imu • best_effort",
+      label="imu_link\nIMU frame\n/imu • Imu • best_effort",
       kind="link",
       parent="base_link",
       frame="imu_link",
@@ -144,7 +144,7 @@ digraph turtlebot3_waffle_pi {
     ];
 
     camera_link [
-      label="camera_link\nRaspberry Pi camera • box 0.015 × 0.030 × 0.027 m",
+      label="camera_link\nRPi camera • 15 × 30 × 27 mm",
       kind="link",
       parent="base_link",
       frame="camera_link",
@@ -192,7 +192,7 @@ digraph turtlebot3_waffle_pi {
     fontname="Helvetica";
 
     turtlebot3_node [
-      label="turtlebot3_node\nturtlebot3_node/turtlebot3_ros\n/odom • /imu • /joint_states • /cmd_vel",
+      label="turtlebot3_node\nturtlebot3_node/turtlebot3_ros\n/odom • /imu • /cmd_vel",
       kind="ros_node",
       pkg="turtlebot3_node",
       exec="turtlebot3_ros",
@@ -202,7 +202,7 @@ digraph turtlebot3_waffle_pi {
     ];
 
     camera [
-      label="camera\ncamera_ros/camera_node\n/camera/image_raw • /camera/camera_info",
+      label="camera\ncamera_ros/camera_node\n/camera/image_raw",
       kind="ros_node",
       pkg="camera_ros",
       exec="camera_node",
@@ -229,7 +229,7 @@ digraph turtlebot3_waffle_pi {
     fontname="Helvetica";
 
     slam_toolbox [
-      label="slam_toolbox\nasync_slam_toolbox_node\nconsumes /scan + /odom, publishes /map",
+      label="slam_toolbox\nasync_slam_toolbox_node\n/scan + /odom → /map",
       kind="ros_node",
       pkg="slam_toolbox",
       exec="async_slam_toolbox_node",
@@ -239,7 +239,7 @@ digraph turtlebot3_waffle_pi {
     ];
 
     amcl [
-      label="amcl\nnav2_amcl/amcl\nlocalizes on /map + /scan",
+      label="amcl\nnav2_amcl/amcl\n/map + /scan",
       kind="ros_node",
       pkg="nav2_amcl",
       exec="amcl",
@@ -249,7 +249,7 @@ digraph turtlebot3_waffle_pi {
     ];
 
     nav2_controller [
-      label="nav2_controller\ncontroller_server\nfollows paths → /cmd_vel (TwistStamped)",
+      label="nav2_controller\ncontroller_server\n/cmd_vel (TwistStamped)",
       kind="ros_node",
       pkg="nav2_controller",
       exec="controller_server",
@@ -261,7 +261,7 @@ digraph turtlebot3_waffle_pi {
 
   # Sensor / topic wiring
   base_scan -> slam_toolbox [
-    label="scan\nLaserScan",
+    label="scan",
     port="scan",
     topic="/scan",
     msg_type="sensor_msgs/msg/LaserScan",
@@ -282,49 +282,49 @@ digraph turtlebot3_waffle_pi {
     qos="sensor_data"
   ];
   imu_link -> turtlebot3_node [
-    label="imu\nImu",
+    label="imu",
     port="imu",
     topic="/imu",
     msg_type="sensor_msgs/msg/Imu",
     qos="sensor_data"
   ];
   turtlebot3_node -> slam_toolbox [
-    label="odom\nOdometry",
+    label="odom",
     port="odom",
     topic="/odom",
     msg_type="nav_msgs/msg/Odometry",
     qos="reliable"
   ];
   turtlebot3_node -> nav2_controller [
-    label="odom\nOdometry",
+    label="odom",
     port="odom",
     topic="/odom",
     msg_type="nav_msgs/msg/Odometry",
     qos="reliable"
   ];
   slam_toolbox -> amcl [
-    label="map\nOccupancyGrid",
+    label="map",
     port="map",
     topic="/map",
     msg_type="nav_msgs/msg/OccupancyGrid",
     qos="transient_local"
   ];
   slam_toolbox -> nav2_controller [
-    label="map\nOccupancyGrid",
+    label="map",
     port="map",
     topic="/map",
     msg_type="nav_msgs/msg/OccupancyGrid",
     qos="transient_local"
   ];
   nav2_controller -> turtlebot3_node [
-    label="cmd_vel\nTwistStamped",
+    label="cmd_vel",
     port="cmd_vel",
     topic="/cmd_vel",
     msg_type="geometry_msgs/msg/TwistStamped",
     qos="reliable"
   ];
   camera -> image_view [
-    label="image_raw\nImage",
+    label="image_raw",
     port="/image",
     topic="/camera/image_raw",
     msg_type="sensor_msgs/msg/Image",

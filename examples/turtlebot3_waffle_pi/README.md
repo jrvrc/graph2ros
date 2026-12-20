@@ -5,7 +5,7 @@ IMU, Raspberry Pi RGB camera, and SLAM/Nav2 topic wiring.
 
 | Upstream robot (locally rendered) | `graph2ros` DOT graph |
 | :---: | :---: |
-| <img src="../../docs/assets/turtlebot3_waffle_pi_robot.png" width="320" alt="TurtleBot3 Waffle Pi rendered from upstream URDF and STL meshes"> | <img src="../../docs/assets/turtlebot3_waffle_pi_graph.svg" width="460" alt="TurtleBot3 Waffle Pi DOT graph"> |
+| <a href="../../docs/assets/turtlebot3_waffle_pi_robot.png"><img src="../../docs/assets/turtlebot3_waffle_pi_robot.png" width="280" alt="TurtleBot3 Waffle Pi rendered from upstream visual STL meshes"></a> | <a href="../../docs/assets/turtlebot3_waffle_pi_graph.svg"><img src="../../docs/assets/turtlebot3_waffle_pi_graph.svg" width="540" alt="TurtleBot3 Waffle Pi DOT graph"></a><br>[View full-size SVG](../../docs/assets/turtlebot3_waffle_pi_graph.svg) |
 
 ## Upstream source
 
@@ -16,9 +16,13 @@ IMU, Raspberry Pi RGB camera, and SLAM/Nav2 topic wiring.
   `turtlebot3_navigation2/param/waffle_pi.yaml`
 - **License:** Apache-2.0
 - **Robot image:** `docs/assets/turtlebot3_waffle_pi_robot.png` was rendered
-  locally from the expanded upstream URDF and its visual STL meshes
-  (`waffle_pi_base.stl`, `left_tire.stl`, `right_tire.stl`, `lds.stl`). No
-  upstream photo or screenshot is vendored.
+  locally with VTK from the expanded upstream URDF's `<visual>` geometry and
+  visual STL meshes (`waffle_pi_base.stl`, `left_tire.stl`, `right_tire.stl`,
+  `lds.stl`) with smooth normals and the upstream `light_black`/`dark` material
+  colors; `<collision>` meshes/boxes are not used. Upstream has no visual mesh
+  for `camera_link`, so the render adds a small dark camera module (body + lens)
+  at the `camera_link` frame to make the front camera visible. No upstream photo
+  or screenshot is vendored.
 
 ## Parity check (upstream vs. `graph2ros`)
 

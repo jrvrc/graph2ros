@@ -1,7 +1,7 @@
 digraph ur5e {
-  graph [bgcolor="white", rankdir=TB, ranksep="0.55", nodesep="0.35", pad="0.3", fontname="Helvetica"];
-  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=9, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
-  edge  [fontname="Helvetica", fontsize=8, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
+  graph [bgcolor="white", rankdir=LR, pad="0.2", nodesep="0.35", ranksep="0.45", fontname="Helvetica"];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
+  edge  [fontname="Helvetica", fontsize=10, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
 
   subgraph cluster_root {
     label="World / base frames";
@@ -49,7 +49,7 @@ digraph ur5e {
     ];
 
     base [
-      label="base\nUR controller base frame",
+      label="base\nUR controller base",
       kind="link",
       parent="base_link",
       frame="base",
@@ -63,14 +63,14 @@ digraph ur5e {
   }
 
   subgraph cluster_arm {
-    label="6-DoF revolute chain (ros2_control mock hardware)";
+    label="6-DoF revolute chain\n(ros2_control mock hardware)";
     style="rounded,dashed";
     color="#fdba74";
     fontcolor="#9a3412";
     fontname="Helvetica";
 
     shoulder_link [
-      label="shoulder_link\nshoulder_pan_joint • revolute Z\n±2π rad • 150 Nm • π rad/s\nmass 3.761 kg",
+      label="shoulder_link\nshoulder_pan_joint • revolute Z\n±2π rad • 150 Nm • π rad/s • 3.761 kg",
       kind="ur_joint",
       parent="base_link_inertia",
       frame="shoulder_link",
@@ -94,7 +94,7 @@ digraph ur5e {
     ];
 
     upper_arm_link [
-      label="upper_arm_link\nshoulder_lift_joint • revolute Z\n±2π rad • 150 Nm • π rad/s\nmass 8.058 kg",
+      label="upper_arm_link\nshoulder_lift_joint • revolute Z\n±2π rad • 150 Nm • π rad/s • 8.058 kg",
       kind="ur_joint",
       parent="shoulder_link",
       frame="upper_arm_link",
@@ -118,7 +118,7 @@ digraph ur5e {
     ];
 
     forearm_link [
-      label="forearm_link\nelbow_joint • revolute Z\n±π rad • 150 Nm • π rad/s\nmass 2.846 kg",
+      label="forearm_link\nelbow_joint • revolute Z\n±π rad • 150 Nm • π rad/s • 2.846 kg",
       kind="ur_joint",
       parent="upper_arm_link",
       frame="forearm_link",
@@ -142,7 +142,7 @@ digraph ur5e {
     ];
 
     wrist_1_link [
-      label="wrist_1_link\nwrist_1_joint • revolute Z\n±2π rad • 28 Nm • π rad/s\nmass 1.370 kg",
+      label="wrist_1_link\nwrist_1_joint • revolute Z\n±2π rad • 28 Nm • π rad/s • 1.370 kg",
       kind="ur_joint",
       parent="forearm_link",
       frame="wrist_1_link",
@@ -166,7 +166,7 @@ digraph ur5e {
     ];
 
     wrist_2_link [
-      label="wrist_2_link\nwrist_2_joint • revolute Z\n±2π rad • 28 Nm • π rad/s\nmass 1.300 kg",
+      label="wrist_2_link\nwrist_2_joint • revolute Z\n±2π rad • 28 Nm • π rad/s • 1.300 kg",
       kind="ur_joint",
       parent="wrist_1_link",
       frame="wrist_2_link",
@@ -190,7 +190,7 @@ digraph ur5e {
     ];
 
     wrist_3_link [
-      label="wrist_3_link\nwrist_3_joint • revolute Z\n±2π rad • 28 Nm • π rad/s\nmass 0.365 kg",
+      label="wrist_3_link\nwrist_3_joint • revolute Z\n±2π rad • 28 Nm • π rad/s • 0.365 kg",
       kind="ur_joint",
       parent="wrist_2_link",
       frame="wrist_3_link",
@@ -222,7 +222,7 @@ digraph ur5e {
     fontname="Helvetica";
 
     ft_frame [
-      label="ft_frame\nwrist_3_link-ft_frame",
+      label="ft_frame\nwrist_3 → ft_frame",
       kind="link",
       parent="wrist_3_link",
       frame="ft_frame",
@@ -235,7 +235,7 @@ digraph ur5e {
     ];
 
     flange [
-      label="flange\nwrist_3-flange",
+      label="flange\nwrist_3 → flange",
       kind="link",
       parent="wrist_3_link",
       frame="flange",
@@ -248,7 +248,7 @@ digraph ur5e {
     ];
 
     tool0 [
-      label="tool0\nflange-tool0 • all-zeros tool frame",
+      label="tool0\nflange → tool0",
       kind="link",
       parent="flange",
       frame="tool0",
@@ -262,14 +262,14 @@ digraph ur5e {
   }
 
   subgraph cluster_control {
-    label="Control (joint_trajectory_controller)";
+    label="Control\n(joint_trajectory_controller)";
     style="rounded,dashed";
     color="#c4b5fd";
     fontcolor="#5b21b6";
     fontname="Helvetica";
 
     arm_controller [
-      label="arm_controller\njoint_trajectory_controller/JointTrajectoryController\nposition + velocity command/state interfaces",
+      label="arm_controller\njoint_trajectory_controller\nposition + velocity\ncommand / state interfaces",
       kind="ros_node",
       pkg="controller_manager",
       exec="spawner",

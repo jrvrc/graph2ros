@@ -1,14 +1,15 @@
 digraph diffdrive_robot {
-  graph [bgcolor="white", rankdir=LR, ranksep="0.6", nodesep="0.35", pad="0.3", fontname="Helvetica"];
-  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
-  edge  [fontname="Helvetica", fontsize=9, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
+  graph [bgcolor="white", rankdir=LR, pad="0.2", nodesep="0.35", ranksep="0.45", fontname="Helvetica", pack="true", packmode="array"];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
+  edge  [fontname="Helvetica", fontsize=10, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
 
   subgraph cluster_body {
-    label="Chassis";
+    label="Chassis & passive casters";
     style="rounded,dashed";
     color="#94a3b8";
     fontcolor="#334155";
     fontname="Helvetica";
+    fontsize=12;
 
     base_link [
       label="base_link\nbox 0.10 × 0.10 × 0.05 m\nmass 0.30 kg",
@@ -20,14 +21,45 @@ digraph diffdrive_robot {
       fillcolor="#dbeafe",
       color="#2563eb"
     ];
+
+    caster_frontal_wheel [
+      label="caster_frontal_wheel\nfixed • sphere r = 0.015 m",
+      kind="link",
+      parent="base_link",
+      frame="caster_frontal_wheel",
+      joint_name="caster_frontal_wheel_joint",
+      xyz="0.035,0,-0.025",
+      rpy="0,0,0",
+      geometry="sphere",
+      radius="0.015",
+      mass="0.10",
+      fillcolor="#e2e8f0",
+      color="#475569"
+    ];
+
+    caster_rear_wheel [
+      label="caster_rear_wheel\nfixed • sphere r = 0.015 m",
+      kind="link",
+      parent="base_link",
+      frame="caster_rear_wheel",
+      joint_name="caster_rear_wheel_joint",
+      xyz="-0.035,0,-0.025",
+      rpy="0,0,0",
+      geometry="sphere",
+      radius="0.015",
+      mass="0.10",
+      fillcolor="#e2e8f0",
+      color="#475569"
+    ];
   }
 
   subgraph cluster_actuators {
-    label="Actuators (ros2_control / mock hardware)";
+    label="Drive wheels\n(ros2_control mock hardware)";
     style="rounded,dashed";
     color="#fdba74";
     fontcolor="#9a3412";
     fontname="Helvetica";
+    fontsize=12;
 
     left_wheel [
       label="left_wheel\ncontinuous • axis Y\nr = 0.015 m • w = 0.020 m",
@@ -70,44 +102,15 @@ digraph diffdrive_robot {
       fillcolor="#ffedd5",
       color="#ea580c"
     ];
-
-    caster_frontal_wheel [
-      label="caster_frontal_wheel\nfixed • sphere r = 0.015 m",
-      kind="link",
-      parent="base_link",
-      frame="caster_frontal_wheel",
-      joint_name="caster_frontal_wheel_joint",
-      xyz="0.035,0,-0.025",
-      rpy="0,0,0",
-      geometry="sphere",
-      radius="0.015",
-      mass="0.10",
-      fillcolor="#ffedd5",
-      color="#ea580c"
-    ];
-
-    caster_rear_wheel [
-      label="caster_rear_wheel\nfixed • sphere r = 0.015 m",
-      kind="link",
-      parent="base_link",
-      frame="caster_rear_wheel",
-      joint_name="caster_rear_wheel_joint",
-      xyz="-0.035,0,-0.025",
-      rpy="0,0,0",
-      geometry="sphere",
-      radius="0.015",
-      mass="0.10",
-      fillcolor="#ffedd5",
-      color="#ea580c"
-    ];
   }
 
   subgraph cluster_compute {
-    label="Compute / controllers";
+    label="Compute & controllers";
     style="rounded,dashed";
     color="#c4b5fd";
     fontcolor="#5b21b6";
     fontname="Helvetica";
+    fontsize=12;
 
     teleop [
       label="teleop_twist_keyboard\n/cmd_vel publisher",
@@ -119,7 +122,7 @@ digraph diffdrive_robot {
     ];
 
     diffbot_base_controller [
-      label="diffbot_base_controller\ndiff_drive_controller\n(wheel_separation 0.10, wheel_radius 0.015)",
+      label="diffbot_base_controller\ndiff_drive_controller\nwheel_sep 0.10 m\nwheel_r 0.015 m",
       kind="ros_node",
       pkg="controller_manager",
       exec="spawner",

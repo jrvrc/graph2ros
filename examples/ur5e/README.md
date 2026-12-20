@@ -6,7 +6,7 @@ assumptions).
 
 | Upstream robot (locally rendered) | `graph2ros` DOT graph |
 | :---: | :---: |
-| <img src="../../docs/assets/ur5e_robot.png" width="320" alt="Universal Robots UR5e rendered from upstream URDF meshes"> | <img src="../../docs/assets/ur5e_graph.svg" width="460" alt="UR5e DOT graph"> |
+| <a href="../../docs/assets/ur5e_robot.png"><img src="../../docs/assets/ur5e_robot.png" width="280" alt="Universal Robots UR5e rendered from upstream visual Collada meshes"></a> | <a href="../../docs/assets/ur5e_graph.svg"><img src="../../docs/assets/ur5e_graph.svg" width="540" alt="UR5e DOT graph"></a><br>[View full-size SVG](../../docs/assets/ur5e_graph.svg) |
 
 ## Upstream source
 
@@ -17,9 +17,13 @@ assumptions).
 - **License:** BSD-3-Clause (the `ur5e` meshes are covered by the repository
   BSD-3-Clause license; no separately licensed UR20/UR30 graphical-documentation
   meshes are used)
-- **Robot image:** `docs/assets/ur5e_robot.png` was rendered locally from the
-  expanded upstream URDF and `meshes/ur5e` visual meshes at the upstream
-  `initial_positions.yaml` pose. No upstream photo or screenshot is vendored.
+- **Robot image:** `docs/assets/ur5e_robot.png` was rendered locally with VTK
+  from the expanded upstream URDF's `<visual>` Collada meshes
+  (`meshes/ur5e/visual/*.dae`) including their embedded `JointGrey`, `Black`,
+  `LinkGrey`, and `URBlue` material colors, at the showcase pose
+  `shoulder_pan=0`, `shoulder_lift=-1.57`, `elbow=1.57`, `wrist_1=-1.57`,
+  `wrist_2=-1.57`, `wrist_3=0` rad. Collision STL meshes are not used. No
+  upstream photo or screenshot is vendored.
 
 ## Parity check (upstream vs. `graph2ros`)
 
