@@ -47,6 +47,19 @@ def _polygon_area(points: list[tuple[float, float]]) -> float:
     )
 
 
+def test_readme_demo_gif_is_small_and_valid() -> None:
+    gif = REPO / "docs" / "assets" / "demo.gif"
+    assert gif.is_file()
+    payload = gif.read_bytes()
+    assert payload.startswith((b"GIF87a", b"GIF89a"))
+    assert len(payload) < 2_000_000
+    width = int.from_bytes(payload[6:8], "little")
+    height = int.from_bytes(payload[8:10], "little")
+    assert width >= 800 and height >= 300
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    assert "docs/assets/demo.gif" in readme
+
+
 @pytest.mark.parametrize(
     "example_dir", EXAMPLE_DIRS, ids=[path.name for path in EXAMPLE_DIRS]
 )

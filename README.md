@@ -16,6 +16,12 @@ artifacts, and computes/applies **live reconcile plans** between two snapshots.
 - **Pure-Python core:** the core compiler and tests require **no ROS 2
   installation**. ROS 2 imports live only in `graph2ros.ros` and are lazy.
 
+<a href="docs/assets/demo.gif"><img src="docs/assets/demo.gif" width="900" alt="graph2ros live demo: validate, build, launch on ROS 2, list active controllers, publish TwistStamped and observe odometry motion"></a>
+
+*Live ROS 2 Lyrical demo: validate with `--strict`, build the DiffBot artifacts,
+launch mock hardware, verify active controllers, publish `TwistStamped`, and
+observe odometry motion.*
+
 ## External requirement: Graphviz CLI
 
 DOT parsing and SVG rendering are delegated to the external **Graphviz `dot`**
