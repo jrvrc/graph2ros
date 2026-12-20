@@ -75,6 +75,23 @@ graph2ros diff build/diff_drive/robot_manifest.json desired.dot --output plan.js
 └── robot.launch.py          # standard ROS 2 Python launch with topic remappings
 ```
 
+## Tested Open-Source Robots
+
+Each example below is validated against an upstream open-source ROS 2 robot description (`xacro` expansion, kinematic/TF tree, `<ros2_control>` interfaces, and controllers). Click any robot name for its DOT source, parity notes, and attribution.
+
+| Robot | Real / Upstream Robot | `graph2ros` Graph (DOT → SVG) |
+| :--- | :---: | :---: |
+| **[`ros2_control` DiffBot](examples/ros2_control_diffbot/README.md)**<br>2WD diff-drive • mock hardware • Apache-2.0 | <img src="docs/assets/ros2_control_diffbot_robot.png" width="320" alt="ros2_control DiffBot"> | <img src="docs/assets/ros2_control_diffbot_graph.svg" width="460" alt="DiffBot DOT graph"> |
+| **[TurtleBot3 Waffle Pi](examples/turtlebot3_waffle_pi/README.md)**<br>Diff-drive • LiDAR + IMU + Camera • Apache-2.0 | <img src="docs/assets/turtlebot3_waffle_pi_robot.png" width="320" alt="TurtleBot3 Waffle Pi"> | <img src="docs/assets/turtlebot3_waffle_pi_graph.svg" width="460" alt="TurtleBot3 Waffle Pi DOT graph"> |
+| **[Universal Robots UR5e](examples/ur5e/README.md)**<br>6-DoF arm • revolute chain + limits • BSD-3-Clause | <img src="docs/assets/ur5e_robot.png" width="320" alt="UR5e 6-DoF arm"> | <img src="docs/assets/ur5e_graph.svg" width="460" alt="UR5e DOT graph"> |
+
+The example robot PNGs were rendered locally from the upstream URDFs/meshes
+with temporary Python tooling; no upstream photos or screenshots are vendored.
+See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for upstream repository
+attribution and licenses. The documentation graph SVGs use an explicit white
+background and dark text so they remain readable on GitHub light and dark
+themes.
+
 ## DOT conventions
 
 ```dot
@@ -115,8 +132,21 @@ digraph diff_drive_bot {
 - `subgraph cluster_*` groups are organizational only and are preserved as
   `NodeIR.group`; they are distinct from kinematic `parent` references.
 - Node attributes include `kind`, `parent`, `frame` (resolved to `frame_id`),
-  `xyz`, `rpy`, `axis`, `box`, `mass`, `pkg`, `exec`, `managed`, plus arbitrary
+  `joint_name` (explicit URDF joint name; defaults to `<node>_joint`), `xyz`,
+  `rpy`, `axis`, `box`, `mass`, `pkg`, `exec`, `managed`, plus arbitrary
   node parameters / custom attributes.
+- URDF geometry supports `geometry="box"`, `"cylinder"`, `"sphere"`, and
+  `"none"` (empty TF frame link). `radius`, `length`/`width`, and `box`/`size`
+  size primitives; revolute/prismatic joints accept `lower`, `upper`,
+  `effort`, `velocity`, `damping`, and `friction` limits.
+- Actuator `command_interfaces` / `state_interfaces` accept comma-separated
+  lists (for example `position,velocity,effort`). Controllers are declared
+  with `controller_type`; `controller_name` optionally overrides the generated
+  controller name. `diff_drive_controller` infers wheels, wheel geometry, and
+  `use_stamped_vel`; `joint_trajectory_controller` infers `joints` in kinematic
+  chain order and valid `command_interfaces` / `state_interfaces` from its
+  control edges (or accepts explicit `joints`, `command_interfaces`, and
+  `state_interfaces` overrides).
 - Unknown custom attributes are never dropped: they are preserved in
   `NodeIR.props` / `EdgeIR.props`. Non-structural node attributes also feed
   `NodeIR.params` for parameter YAML generation.
@@ -148,6 +178,7 @@ individual fields (e.g. a topic template or QoS depth) or add new kinds.
 - duplicate TF `frame_id` values
 - missing/self-referential/cyclic kinematic `parent` references
 - malformed spatial vectors (`xyz`, `rpy`, `axis`, `box`, URDF geometry vectors)
+  and non-numeric URDF limits/geometry dimensions
 - unknown QoS profile names and incompatible publisher/subscriber QoS
 - mismatched `msg_type` values on topic edges
 - actuator control interface targets

@@ -1,0 +1,289 @@
+digraph ur5e {
+  graph [bgcolor="white", rankdir=TB, ranksep="0.55", nodesep="0.35", pad="0.3", fontname="Helvetica"];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=9, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
+  edge  [fontname="Helvetica", fontsize=8, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
+
+  subgraph cluster_root {
+    label="World / base frames";
+    style="rounded,dashed";
+    color="#94a3b8";
+    fontcolor="#334155";
+    fontname="Helvetica";
+
+    world [
+      label="world\nroot frame",
+      kind="link",
+      frame="world",
+      geometry="none",
+      fillcolor="#e2e8f0",
+      color="#475569"
+    ];
+
+    base_link [
+      label="base_link\nREP-103 base frame",
+      kind="link",
+      parent="world",
+      frame="base_link",
+      joint_name="base_joint",
+      xyz="0,0,0",
+      rpy="0,0,0",
+      geometry="none",
+      fillcolor="#e2e8f0",
+      color="#475569"
+    ];
+
+    base_link_inertia [
+      label="base_link_inertia\nmass 4.0 kg • rpy 0 0 π",
+      kind="link",
+      parent="base_link",
+      frame="base_link_inertia",
+      joint_name="base_link-base_link_inertia",
+      xyz="0,0,0",
+      rpy="0,0,3.141592653589793",
+      geometry="cylinder",
+      radius="0.06",
+      length="0.05",
+      mass="4.0",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    base [
+      label="base\nUR controller base frame",
+      kind="link",
+      parent="base_link",
+      frame="base",
+      joint_name="base_link-base_fixed_joint",
+      xyz="0,0,0",
+      rpy="0,0,3.141592653589793",
+      geometry="none",
+      fillcolor="#e2e8f0",
+      color="#475569"
+    ];
+  }
+
+  subgraph cluster_arm {
+    label="6-DoF revolute chain (ros2_control mock hardware)";
+    style="rounded,dashed";
+    color="#fdba74";
+    fontcolor="#9a3412";
+    fontname="Helvetica";
+
+    shoulder_link [
+      label="shoulder_link\nshoulder_pan_joint • revolute Z\n±2π rad • 150 Nm • π rad/s\nmass 3.761 kg",
+      kind="ur_joint",
+      parent="base_link_inertia",
+      frame="shoulder_link",
+      joint_name="shoulder_pan_joint",
+      xyz="0,0,0.1625",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="revolute",
+      lower="-6.283185307179586",
+      upper="6.283185307179586",
+      effort="150.0",
+      velocity="3.141592653589793",
+      damping="0.0",
+      friction="0.0",
+      geometry="cylinder",
+      radius="0.06",
+      length="0.12",
+      mass="3.761",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    upper_arm_link [
+      label="upper_arm_link\nshoulder_lift_joint • revolute Z\n±2π rad • 150 Nm • π rad/s\nmass 8.058 kg",
+      kind="ur_joint",
+      parent="shoulder_link",
+      frame="upper_arm_link",
+      joint_name="shoulder_lift_joint",
+      xyz="0,0,0",
+      rpy="1.570796327,0,0",
+      axis="0,0,1",
+      joint_type="revolute",
+      lower="-6.283185307179586",
+      upper="6.283185307179586",
+      effort="150.0",
+      velocity="3.141592653589793",
+      damping="0.0",
+      friction="0.0",
+      geometry="cylinder",
+      radius="0.05",
+      length="0.425",
+      mass="8.058",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    forearm_link [
+      label="forearm_link\nelbow_joint • revolute Z\n±π rad • 150 Nm • π rad/s\nmass 2.846 kg",
+      kind="ur_joint",
+      parent="upper_arm_link",
+      frame="forearm_link",
+      joint_name="elbow_joint",
+      xyz="-0.425,0,0",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="revolute",
+      lower="-3.141592653589793",
+      upper="3.141592653589793",
+      effort="150.0",
+      velocity="3.141592653589793",
+      damping="0.0",
+      friction="0.0",
+      geometry="cylinder",
+      radius="0.045",
+      length="0.3922",
+      mass="2.846",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    wrist_1_link [
+      label="wrist_1_link\nwrist_1_joint • revolute Z\n±2π rad • 28 Nm • π rad/s\nmass 1.370 kg",
+      kind="ur_joint",
+      parent="forearm_link",
+      frame="wrist_1_link",
+      joint_name="wrist_1_joint",
+      xyz="-0.3922,0,0.1333",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="revolute",
+      lower="-6.283185307179586",
+      upper="6.283185307179586",
+      effort="28.0",
+      velocity="3.141592653589793",
+      damping="0.0",
+      friction="0.0",
+      geometry="cylinder",
+      radius="0.04",
+      length="0.10",
+      mass="1.370",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    wrist_2_link [
+      label="wrist_2_link\nwrist_2_joint • revolute Z\n±2π rad • 28 Nm • π rad/s\nmass 1.300 kg",
+      kind="ur_joint",
+      parent="wrist_1_link",
+      frame="wrist_2_link",
+      joint_name="wrist_2_joint",
+      xyz="0,-0.0997,-2.044881182297852e-11",
+      rpy="1.570796327,0,0",
+      axis="0,0,1",
+      joint_type="revolute",
+      lower="-6.283185307179586",
+      upper="6.283185307179586",
+      effort="28.0",
+      velocity="3.141592653589793",
+      damping="0.0",
+      friction="0.0",
+      geometry="cylinder",
+      radius="0.035",
+      length="0.10",
+      mass="1.300",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    wrist_3_link [
+      label="wrist_3_link\nwrist_3_joint • revolute Z\n±2π rad • 28 Nm • π rad/s\nmass 0.365 kg",
+      kind="ur_joint",
+      parent="wrist_2_link",
+      frame="wrist_3_link",
+      joint_name="wrist_3_joint",
+      xyz="0,0.0996,-2.042830148012698e-11",
+      rpy="1.570796326589793,3.141592653589793,3.141592653589793",
+      axis="0,0,1",
+      joint_type="revolute",
+      lower="-6.283185307179586",
+      upper="6.283185307179586",
+      effort="28.0",
+      velocity="3.141592653589793",
+      damping="0.0",
+      friction="0.0",
+      geometry="cylinder",
+      radius="0.04",
+      length="0.10",
+      mass="0.365",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+  }
+
+  subgraph cluster_tool {
+    label="Tool / flange frames";
+    style="rounded,dashed";
+    color="#94a3b8";
+    fontcolor="#334155";
+    fontname="Helvetica";
+
+    ft_frame [
+      label="ft_frame\nwrist_3_link-ft_frame",
+      kind="link",
+      parent="wrist_3_link",
+      frame="ft_frame",
+      joint_name="wrist_3_link-ft_frame",
+      xyz="0,0,0",
+      rpy="3.141592653589793,0,0",
+      geometry="none",
+      fillcolor="#e2e8f0",
+      color="#475569"
+    ];
+
+    flange [
+      label="flange\nwrist_3-flange",
+      kind="link",
+      parent="wrist_3_link",
+      frame="flange",
+      joint_name="wrist_3-flange",
+      xyz="0,0,0",
+      rpy="0,-1.5707963267948966,-1.5707963267948966",
+      geometry="none",
+      fillcolor="#e2e8f0",
+      color="#475569"
+    ];
+
+    tool0 [
+      label="tool0\nflange-tool0 • all-zeros tool frame",
+      kind="link",
+      parent="flange",
+      frame="tool0",
+      joint_name="flange-tool0",
+      xyz="0,0,0",
+      rpy="1.5707963267948966,0,1.5707963267948966",
+      geometry="none",
+      fillcolor="#e2e8f0",
+      color="#475569"
+    ];
+  }
+
+  subgraph cluster_control {
+    label="Control (joint_trajectory_controller)";
+    style="rounded,dashed";
+    color="#c4b5fd";
+    fontcolor="#5b21b6";
+    fontname="Helvetica";
+
+    arm_controller [
+      label="arm_controller\njoint_trajectory_controller/JointTrajectoryController\nposition + velocity command/state interfaces",
+      kind="ros_node",
+      pkg="controller_manager",
+      exec="spawner",
+      controller_type="joint_trajectory_controller/JointTrajectoryController",
+      controller_name="arm_controller",
+      fillcolor="#ede9fe",
+      color="#7c3aed"
+    ];
+  }
+
+  arm_controller -> shoulder_link  [label="position", port="position"];
+  arm_controller -> upper_arm_link [label="position", port="position"];
+  arm_controller -> forearm_link   [label="position", port="position"];
+  arm_controller -> wrist_1_link   [label="position", port="position"];
+  arm_controller -> wrist_2_link   [label="position", port="position"];
+  arm_controller -> wrist_3_link   [label="position", port="position"];
+}

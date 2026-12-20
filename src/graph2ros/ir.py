@@ -63,6 +63,12 @@ class URDFSpec(BaseModel):
     length: float | str | None = None
     mass: float | str | None = None
     axis: SpatialField | None = None
+    effort: float | str | None = None
+    velocity: float | str | None = None
+    lower: float | str | None = None
+    upper: float | str | None = None
+    damping: float | str | None = None
+    friction: float | str | None = None
     props: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -88,6 +94,7 @@ class NodeIR(BaseModel):
     group: str | None = None
     parent: str | None = None
     frame_id: str | None = None
+    joint_name: str | None = None
     xyz: SpatialField = (0.0, 0.0, 0.0)
     rpy: SpatialField = (0.0, 0.0, 0.0)
     axis: SpatialField = (0.0, 0.0, 1.0)
@@ -112,6 +119,8 @@ class NodeIR(BaseModel):
                 normalized["frame_id"] = normalized.pop("frame")
             if "executable" not in normalized and "exec" in normalized:
                 normalized["executable"] = normalized.pop("exec")
+            if "joint_name" not in normalized and "joint" in normalized:
+                normalized["joint_name"] = normalized.pop("joint")
             return normalized
         return data
 

@@ -231,6 +231,35 @@ def _check_spatial_values(report: ValidationReport, graph: RobotGraphIR) -> None
                 _check_spatial(report, node, "urdf.size", node.urdf.size, optional=True)
             if node.urdf.axis is not None:
                 _check_spatial(report, node, "urdf.axis", node.urdf.axis, optional=True)
+            for field_name in (
+                "effort",
+                "velocity",
+                "lower",
+                "upper",
+                "damping",
+                "friction",
+                "radius",
+                "length",
+                "mass",
+            ):
+                raw = getattr(node.urdf, field_name)
+                if raw is None:
+                    continue
+                try:
+                    number = float(raw)
+                except (TypeError, ValueError):
+                    report.add(
+                        "invalid_number",
+                        f"Node '{node.name}' has invalid urdf.{field_name}: {raw!r}",
+                        node=node.name,
+                    )
+                    continue
+                if not math.isfinite(number):
+                    report.add(
+                        "invalid_number",
+                        f"Node '{node.name}' has non-finite urdf.{field_name}: {raw!r}",
+                        node=node.name,
+                    )
 
 
 def _check_unknown_kinds(

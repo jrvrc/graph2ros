@@ -49,11 +49,19 @@ _STRUCTURAL_NODE_KEYS: frozenset[str] = frozenset(
         "executable",
         "managed",
         "joint_type",
+        "joint_name",
+        "joint",
         "geometry",
         "radius",
         "width",
         "length",
         "size",
+        "effort",
+        "velocity",
+        "lower",
+        "upper",
+        "damping",
+        "friction",
         "hardware_plugin",
         "command_interfaces",
         "state_interfaces",
@@ -92,11 +100,19 @@ _NON_PROP_NODE_KEYS: frozenset[str] = frozenset(
         "executable",
         "managed",
         "joint_type",
+        "joint_name",
+        "joint",
         "geometry",
         "radius",
         "width",
         "length",
         "size",
+        "effort",
+        "velocity",
+        "lower",
+        "upper",
+        "damping",
+        "friction",
         "hardware_plugin",
         "command_interfaces",
         "state_interfaces",
@@ -531,6 +547,10 @@ def _resolve_node(node: RawNode, catalog: DeviceCatalog) -> NodeIR:
         length_value = urdf_src["length"]
 
     mass_value = attrs_or_urdf("mass", "mass", urdf_src.get("default_mass"))
+    if isinstance(geometry, str) and geometry.lower() == "none" and "mass" not in attrs:
+        # Empty frame links (for example URDF world/flange/tool frames) have no
+        # inertial block unless a mass is explicitly requested.
+        mass_value = None
 
     axis_attr = attrs.get("axis", urdf_src.get("axis", (0.0, 0.0, 1.0)))
     axis = parse_spatial_value(axis_attr, default=(0.0, 0.0, 1.0))
@@ -549,10 +569,18 @@ def _resolve_node(node: RawNode, catalog: DeviceCatalog) -> NodeIR:
             "size",
             "default_box",
             "axis",
+            "effort",
+            "velocity",
+            "lower",
+            "upper",
+            "damping",
+            "friction",
         }
     }
     urdf_spec: URDFSpec | None = None
-    if urdf_src or any(key in attrs for key in ("joint_type", "box", "mass", "geometry")):
+    if urdf_src or any(
+        key in attrs for key in ("joint_type", "box", "mass", "geometry", "radius", "size")
+    ):
         urdf_spec = URDFSpec(
             joint_type=joint_type,
             geometry=str(geometry) if geometry is not None else None,
@@ -561,6 +589,12 @@ def _resolve_node(node: RawNode, catalog: DeviceCatalog) -> NodeIR:
             length=_parse_float_or_str(length_value),
             mass=_parse_float_or_str(mass_value),
             axis=axis,
+            effort=_parse_float_or_str(attrs_or_urdf("effort", "effort")),
+            velocity=_parse_float_or_str(attrs_or_urdf("velocity", "velocity")),
+            lower=_parse_float_or_str(attrs_or_urdf("lower", "lower")),
+            upper=_parse_float_or_str(attrs_or_urdf("upper", "upper")),
+            damping=_parse_float_or_str(attrs_or_urdf("damping", "damping")),
+            friction=_parse_float_or_str(attrs_or_urdf("friction", "friction")),
             props=urdf_extra,
         )
 
@@ -607,7 +641,16 @@ def _resolve_node(node: RawNode, catalog: DeviceCatalog) -> NodeIR:
     props = {
         key: value for key, value in attrs.items() if key not in _NON_PROP_NODE_KEYS
     }
+    if ros2_control is None:
+        # Control-interface attributes on non-actuator nodes (such as
+        # joint_trajectory_controller parameter overrides) remain parameters
+        # rather than being silently dropped.
+        for key in ("command_interfaces", "state_interfaces"):
+            if key in attrs:
+                params[key] = attrs[key]
+                props[key] = attrs[key]
 
+    joint_name_raw = attrs.get("joint_name", attrs.get("joint"))
     node_ir = NodeIR(
         name=node.name,
         kind=kind,
@@ -616,6 +659,7 @@ def _resolve_node(node: RawNode, catalog: DeviceCatalog) -> NodeIR:
         group=node.group,
         parent=str(attrs["parent"]) if "parent" in attrs else None,
         frame_id=frame_id,
+        joint_name=str(joint_name_raw) if joint_name_raw is not None else None,
         xyz=parse_spatial_value(attrs.get("xyz"), default=(0.0, 0.0, 0.0)),
         rpy=parse_spatial_value(attrs.get("rpy"), default=(0.0, 0.0, 0.0)),
         axis=axis,

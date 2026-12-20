@@ -101,15 +101,21 @@ def _physical_nodes(graph: RobotGraphIR) -> list[NodeIR]:
     return [node for node in graph.nodes if node.is_physical]
 
 
+def _optional_number(value: Any, *, node: NodeIR, field_name: str) -> float | None:
+    if value is None:
+        return None
+    return _number(value, node=node, field_name=field_name, default=0.0)
+
+
 def _link_context(node: NodeIR) -> dict[str, Any]:
-    mass = _number(
-        node.mass if node.mass is not None else (node.urdf.mass if node.urdf else None),
-        node=node,
-        field_name="mass",
-        default=1.0,
-    )
     urdf = node.urdf
     geometry_type = (urdf.geometry if urdf is not None and urdf.geometry else "box").lower()
+    raw_mass = node.mass if node.mass is not None else (urdf.mass if urdf else None)
+    if geometry_type == "none":
+        mass = _optional_number(raw_mass, node=node, field_name="mass")
+    else:
+        mass = _number(raw_mass, node=node, field_name="mass", default=1.0)
+
     if geometry_type == "cylinder":
         radius = _number(
             urdf.radius if urdf is not None else None,
@@ -128,6 +134,16 @@ def _link_context(node: NodeIR) -> dict[str, Any]:
             "radius": radius,
             "length": length,
         }
+    elif geometry_type == "sphere":
+        radius = _number(
+            urdf.radius if urdf is not None else None,
+            node=node,
+            field_name="radius",
+            default=0.05,
+        )
+        geometry = {"type": "sphere", "radius": radius}
+    elif geometry_type == "none":
+        geometry = {"type": "none"}
     else:
         raw_size = urdf.size if urdf is not None and urdf.size is not None else node.box
         if raw_size is None:
@@ -137,11 +153,19 @@ def _link_context(node: NodeIR) -> dict[str, Any]:
         geometry = {"type": "box", "size": list(size)}
 
     # Simple isotropic inertia approximation sufficient for generated xacro.
-    if geometry["type"] == "box":
-        sx, sy, sz = geometry["size"]
+    if mass is None:
+        ixx = iyy = izz = 0.0
+    elif geometry["type"] == "box" or geometry["type"] == "none":
+        if geometry["type"] == "box":
+            sx, sy, sz = geometry["size"]
+        else:
+            sx = sy = sz = 0.1
         ixx = mass * (sy * sy + sz * sz) / 12.0
         iyy = mass * (sx * sx + sz * sz) / 12.0
         izz = mass * (sx * sx + sy * sy) / 12.0
+    elif geometry["type"] == "sphere":
+        radius = geometry["radius"]
+        ixx = iyy = izz = 0.4 * mass * radius * radius
     else:
         radius = geometry["radius"]
         length = geometry["length"]
@@ -150,16 +174,16 @@ def _link_context(node: NodeIR) -> dict[str, Any]:
         izz = mass * radius * radius / 2.0
     return {
         "name": node.name,
-        "mass": round(mass, 6),
-        "ixx": round(max(ixx, 1e-6), 6),
-        "iyy": round(max(iyy, 1e-6), 6),
-        "izz": round(max(izz, 1e-6), 6),
+        "mass": None if mass is None else round(mass, 6),
+        "ixx": round(max(ixx, 1e-6), 6) if mass is not None else 0.0,
+        "iyy": round(max(iyy, 1e-6), 6) if mass is not None else 0.0,
+        "izz": round(max(izz, 1e-6), 6) if mass is not None else 0.0,
         "geometry": geometry,
     }
 
 
 def _joint_name(node: NodeIR) -> str:
-    return f"{node.name}_joint"
+    return node.joint_name or f"{node.name}_joint"
 
 
 def _ros2_control_context(node: NodeIR) -> dict[str, Any]:
@@ -193,10 +217,21 @@ def _urdf_context(graph: RobotGraphIR) -> dict[str, Any]:
             raise GenerationError(
                 f"Node '{node.name}' has parent '{node.parent}' which is not a physical link"
             )
-        joint_type = (node.urdf.joint_type if node.urdf is not None else "fixed") or "fixed"
+        urdf = node.urdf
+        joint_type = (urdf.joint_type if urdf is not None else "fixed") or "fixed"
         xyz = _vector(node.xyz, node=node, field_name="xyz")
         rpy = _vector(node.rpy, node=node, field_name="rpy")
         axis = _vector(node.axis, node=node, field_name="axis")
+        effort = _optional_number(
+            urdf.effort if urdf is not None else None,
+            node=node,
+            field_name="effort",
+        )
+        velocity = _optional_number(
+            urdf.velocity if urdf is not None else None,
+            node=node,
+            field_name="velocity",
+        )
         joints.append(
             {
                 "name": _joint_name(node),
@@ -206,6 +241,28 @@ def _urdf_context(graph: RobotGraphIR) -> dict[str, Any]:
                 "xyz": list(xyz),
                 "rpy": list(rpy),
                 "axis": list(axis),
+                "effort": 100.0 if effort is None else effort,
+                "velocity": 20.0 if velocity is None else velocity,
+                "lower": _optional_number(
+                    urdf.lower if urdf is not None else None,
+                    node=node,
+                    field_name="lower",
+                ),
+                "upper": _optional_number(
+                    urdf.upper if urdf is not None else None,
+                    node=node,
+                    field_name="upper",
+                ),
+                "damping": _optional_number(
+                    urdf.damping if urdf is not None else None,
+                    node=node,
+                    field_name="damping",
+                ),
+                "friction": _optional_number(
+                    urdf.friction if urdf is not None else None,
+                    node=node,
+                    field_name="friction",
+                ),
             }
         )
     controls = [
@@ -224,20 +281,103 @@ def render_urdf(graph: RobotGraphIR) -> str:
 
 
 def _controller_name(node: NodeIR, controller_type: str) -> str:
+    override = node.params.get("controller_name", node.props.get("controller_name"))
+    if override is not None:
+        return str(override)
     if "diff_drive_controller" in controller_type or "diff_drive" in node.name:
         return "diff_drive_controller"
     return node.name
 
 
+def _control_targets(
+    graph: RobotGraphIR, controller: NodeIR, candidates: list[NodeIR]
+) -> list[NodeIR]:
+    candidate_map = {node.name: node for node in candidates}
+    targets: list[NodeIR] = []
+    seen: set[str] = set()
+    for edge in graph.edges:
+        if edge.kind != "control" or edge.source != controller.name:
+            continue
+        node = candidate_map.get(edge.target)
+        if node is not None and node.name not in seen:
+            targets.append(node)
+            seen.add(node.name)
+    return targets
+
+
 def _wheel_positions(graph: RobotGraphIR, controller: NodeIR, motors: list[NodeIR]) -> list[NodeIR]:
-    targets = [
-        edge.target
-        for edge in graph.edges
-        if edge.kind == "control" and edge.source == controller.name
-    ]
-    target_set = set(targets)
-    ordered = [motor for motor in motors if motor.name in target_set]
-    return ordered
+    return _control_targets(graph, controller, motors)
+
+
+def _kinematic_order(graph: RobotGraphIR, nodes: list[NodeIR]) -> list[NodeIR]:
+    """Order physical nodes along the kinematic tree (parents before children)."""
+    node_map = graph.node_map
+    order_index = {node.name: index for index, node in enumerate(graph.nodes)}
+
+    def depth(node: NodeIR) -> int:
+        seen: set[str] = set()
+        current: NodeIR | None = node
+        value = 0
+        while current is not None and current.parent is not None:
+            if current.name in seen or current.parent not in node_map:
+                break
+            seen.add(current.name)
+            value += 1
+            current = node_map[current.parent]
+        return value
+
+    return sorted(
+        nodes,
+        key=lambda node: (depth(node), order_index.get(node.name, 0), node.name),
+    )
+
+
+def _string_list(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return [str(item).strip() for item in value if str(item).strip()]
+    if isinstance(value, str):
+        text = value.strip()
+        if text.startswith("[") and text.endswith("]"):
+            text = text[1:-1]
+        parts = [part.strip().strip("'\"") for part in re.split(r"[,\s]+", text)]
+        return [part for part in parts if part]
+    return [str(value)]
+
+
+def _common_interfaces(nodes: list[NodeIR], attr: str) -> list[str]:
+    common: list[str] | None = None
+    for node in nodes:
+        spec = node.ros2_control
+        if spec is None:
+            return []
+        interfaces = list(getattr(spec, attr))
+        if common is None:
+            common = interfaces
+        else:
+            common = [interface for interface in common if interface in interfaces]
+    return common or []
+
+
+def _jtc_command_interfaces(common: list[str]) -> list[str]:
+    if "position" in common:
+        selected: list[str] = [name for name in ("position", "velocity") if name in common]
+        return selected or ["position"]
+    if "velocity" in common:
+        return ["velocity"]
+    if "effort" in common:
+        return ["effort"]
+    return common[:1]
+
+
+def _jtc_state_interfaces(common: list[str]) -> list[str]:
+    if "position" in common:
+        selected: list[str] = [name for name in ("position", "velocity") if name in common]
+        return selected or ["position"]
+    if "velocity" in common:
+        return ["velocity"]
+    return common[:1]
 
 
 def _uses_stamped_cmd_vel(graph: RobotGraphIR, controller: NodeIR) -> bool:
@@ -258,13 +398,7 @@ def _uses_stamped_cmd_vel(graph: RobotGraphIR, controller: NodeIR) -> bool:
 
 
 def _controller_context(graph: RobotGraphIR) -> dict[str, Any]:
-    motors = [
-        node
-        for node in graph.nodes
-        if node.kind == "motor"
-        or node.category == "actuator"
-        or node.ros2_control is not None
-    ]
+    motors = [node for node in graph.nodes if node.ros2_control is not None]
     manager_controllers: list[dict[str, str]] = []
     controller_params: list[dict[str, Any]] = []
     spawners: list[dict[str, str]] = []
@@ -290,7 +424,7 @@ def _controller_context(graph: RobotGraphIR) -> dict[str, Any]:
         params = {
             key: value
             for key, value in node.params.items()
-            if key != "controller_type"
+            if key not in {"controller_type", "controller_name"}
         }
         controller_motors = _wheel_positions(graph, node, motors)
         if "diff_drive_controller" in controller_type:
@@ -343,6 +477,31 @@ def _controller_context(graph: RobotGraphIR) -> dict[str, Any]:
                     )
                 else:
                     params["wheel_radius"] = 0.05
+        elif "joint_trajectory_controller" in controller_type:
+            ordered_motors = _kinematic_order(graph, controller_motors)
+            if "joints" in params:
+                params["joints"] = _string_list(params["joints"])
+            else:
+                if not ordered_motors:
+                    raise GenerationError(
+                        f"Controller node '{node.name}' uses {controller_type} but has no "
+                        "controlled actuator edges and no explicit joints parameter"
+                    )
+                params["joints"] = [_joint_name(motor) for motor in ordered_motors]
+            common_cmd = _common_interfaces(ordered_motors, "command_interfaces")
+            common_state = _common_interfaces(ordered_motors, "state_interfaces")
+            if "command_interfaces" in params:
+                params["command_interfaces"] = _string_list(params["command_interfaces"])
+            else:
+                default_cmd = _jtc_command_interfaces(common_cmd)
+                if default_cmd:
+                    params["command_interfaces"] = default_cmd
+            if "state_interfaces" in params:
+                params["state_interfaces"] = _string_list(params["state_interfaces"])
+            else:
+                default_state = _jtc_state_interfaces(common_state)
+                if default_state:
+                    params["state_interfaces"] = default_state
         manager_controllers.append({"name": controller_name, "type": controller_type})
         controller_params.append({"name": controller_name, "params": params})
         remappings = _node_remappings(graph, node, private=True)
@@ -355,7 +514,7 @@ def _controller_context(graph: RobotGraphIR) -> dict[str, Any]:
             }
         )
 
-    has_control = bool(motors or manager_controllers)
+    has_control = bool(manager_controllers)
     return {
         "update_rate": 100,
         "manager_controllers": manager_controllers,

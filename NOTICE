@@ -31,4 +31,8 @@ installed as a core dependency):
   - sugarcoat / automatika_ros_sugar (MIT)
                               https://github.com/automatika-robotics/sugarcoat
 
-See THIRD_PARTY_LICENSES.md for the SPDX identifier table.
+Example robot graphs reference upstream open-source descriptions
+(ros2_control_demos Apache-2.0, ROBOTIS TurtleBot3 Apache-2.0, and
+Universal Robots ROS 2 Description BSD-3-Clause). No upstream URDFs, meshes, or
+source code are vendored; see THIRD_PARTY_LICENSES.md for pinned revisions and
+the SPDX identifier table.

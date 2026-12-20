@@ -215,6 +215,176 @@ def test_render_helpers_return_strings() -> None:
     assert "def generate_launch_description" in render_launch_py(graph)
 
 
+def test_urdf_supports_revolute_limits_joint_names_and_empty_links(
+    tmp_path: Path,
+) -> None:
+    dot_path = tmp_path / "arm.dot"
+    dot_path.write_text(
+        """
+        digraph arm {
+          base [kind="link", frame="base", geometry="none"];
+          shoulder [
+            kind="motor",
+            parent="base",
+            frame="shoulder",
+            joint_name="shoulder_pitch_joint",
+            xyz="0,0,0.2",
+            axis="0,1,0",
+            joint_type="revolute",
+            lower="-1.25",
+            upper="2.5",
+            effort="42",
+            velocity="3.5",
+            damping="0.1",
+            friction="0.05",
+            geometry="sphere",
+            radius="0.2",
+            mass="2.0",
+            command_interfaces="position,effort",
+            state_interfaces="position,velocity,effort"
+          ];
+        }
+        """,
+        encoding="utf-8",
+    )
+    graph = resolve_dot(dot_path)
+    xml = ET.fromstring(render_urdf(graph))
+    links = {link.attrib["name"]: link for link in xml.findall("link")}
+    assert links["base"].find("inertial") is None
+    assert links["base"].find("visual") is None
+    sphere = links["shoulder"].find("visual/geometry/sphere")
+    assert sphere is not None
+    assert float(sphere.attrib["radius"]) == pytest.approx(0.2)
+
+    joint = xml.find("joint")
+    assert joint is not None
+    assert joint.attrib["name"] == "shoulder_pitch_joint"
+    assert joint.attrib["type"] == "revolute"
+    limit = joint.find("limit")
+    assert limit is not None
+    assert float(limit.attrib["lower"]) == pytest.approx(-1.25)
+    assert float(limit.attrib["upper"]) == pytest.approx(2.5)
+    assert float(limit.attrib["effort"]) == pytest.approx(42.0)
+    assert float(limit.attrib["velocity"]) == pytest.approx(3.5)
+    dynamics = joint.find("dynamics")
+    assert dynamics is not None
+    assert float(dynamics.attrib["damping"]) == pytest.approx(0.1)
+    assert float(dynamics.attrib["friction"]) == pytest.approx(0.05)
+
+    control = xml.find("ros2_control")
+    assert control is not None
+    assert [item.attrib["name"] for item in control.findall("joint/command_interface")] == [
+        "position",
+        "effort",
+    ]
+    assert [item.attrib["name"] for item in control.findall("joint/state_interface")] == [
+        "position",
+        "velocity",
+        "effort",
+    ]
+
+
+def test_joint_trajectory_controller_inferred_in_kinematic_order(tmp_path: Path) -> None:
+    dot_path = tmp_path / "jtc.dot"
+    dot_path.write_text(
+        """
+        digraph arm_ctrl_test {
+          base [kind="link", frame="base"];
+          wrist [
+            kind="motor", parent="forearm", frame="wrist", joint_name="wrist_joint",
+            axis="0,0,1", joint_type="revolute", lower="-1", upper="1",
+            command_interfaces="position,velocity,effort",
+            state_interfaces="position,velocity,effort"
+          ];
+          shoulder [
+            kind="motor", parent="base", frame="shoulder", joint_name="shoulder_joint",
+            axis="0,0,1", joint_type="revolute", lower="-1", upper="1",
+            command_interfaces="position,velocity,effort",
+            state_interfaces="position,velocity,effort"
+          ];
+          forearm [
+            kind="motor", parent="shoulder", frame="forearm", joint_name="elbow_joint",
+            axis="0,0,1", joint_type="revolute", lower="-1", upper="1",
+            command_interfaces="position,velocity,effort",
+            state_interfaces="position,velocity,effort"
+          ];
+          arm_controller [
+            kind="ros_node",
+            pkg="controller_manager",
+            exec="spawner",
+            controller_type="joint_trajectory_controller/JointTrajectoryController",
+            controller_name="trajectory_controller"
+          ];
+          arm_controller -> shoulder [port="velocity"];
+          arm_controller -> wrist [port="velocity"];
+          arm_controller -> forearm [port="velocity"];
+        }
+        """,
+        encoding="utf-8",
+    )
+    graph = resolve_dot(dot_path)
+    payload = yaml.safe_load(render_controllers_yaml(graph))
+    manager = payload["controller_manager"]["ros__parameters"]
+    assert manager["trajectory_controller"]["type"] == (
+        "joint_trajectory_controller/JointTrajectoryController"
+    )
+    params = payload["trajectory_controller"]["ros__parameters"]
+    assert params["joints"] == ["shoulder_joint", "elbow_joint", "wrist_joint"]
+    assert params["command_interfaces"] == ["position", "velocity"]
+    assert params["state_interfaces"] == ["position", "velocity"]
+
+
+def test_actuator_without_ros2control_skips_motor_control_generation(
+    tmp_path: Path,
+) -> None:
+    catalog_path = tmp_path / "catalog.yaml"
+    catalog_path.write_text(
+        """
+        version: 1
+        kinds:
+          linear_actuator:
+            category: actuator
+            frame: "{name}"
+            urdf:
+              joint_type: prismatic
+              geometry: box
+              size: [0.1, 0.1, 0.1]
+              mass: 1.0
+            inputs:
+              velocity:
+                interface: velocity
+        """,
+        encoding="utf-8",
+    )
+    dot_path = tmp_path / "actuator.dot"
+    dot_path.write_text(
+        """
+        digraph actuator_test {
+          base [kind="link", frame="base"];
+          slider [
+            kind="linear_actuator",
+            parent="base",
+            frame="slider",
+            joint_type="prismatic",
+            lower="0",
+            upper="0.5",
+            effort="10",
+            velocity="0.2"
+          ];
+        }
+        """,
+        encoding="utf-8",
+    )
+    graph = resolve_dot(dot_path, catalog_path=catalog_path)
+    xml = ET.fromstring(render_urdf(graph))
+    assert xml.findall("ros2_control") == []
+    controllers = yaml.safe_load(render_controllers_yaml(graph))
+    manager = controllers["controller_manager"]["ros__parameters"]
+    assert "joint_state_broadcaster" not in manager
+    launch_text = render_launch_py(graph)
+    assert "ros2_control_node" not in launch_text
+
+
 def test_cli_build_and_render(tmp_path: Path) -> None:
     runner = CliRunner()
     out_dir = tmp_path / "artifacts"

@@ -1,0 +1,161 @@
+digraph diffdrive_robot {
+  graph [bgcolor="white", rankdir=LR, ranksep="0.6", nodesep="0.35", pad="0.3", fontname="Helvetica"];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
+  edge  [fontname="Helvetica", fontsize=9, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
+
+  subgraph cluster_body {
+    label="Chassis";
+    style="rounded,dashed";
+    color="#94a3b8";
+    fontcolor="#334155";
+    fontname="Helvetica";
+
+    base_link [
+      label="base_link\nbox 0.10 × 0.10 × 0.05 m\nmass 0.30 kg",
+      kind="link",
+      frame="base_link",
+      xyz="0,0,0",
+      box="0.10,0.10,0.05",
+      mass="0.30",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+  }
+
+  subgraph cluster_actuators {
+    label="Actuators (ros2_control / mock hardware)";
+    style="rounded,dashed";
+    color="#fdba74";
+    fontcolor="#9a3412";
+    fontname="Helvetica";
+
+    left_wheel [
+      label="left_wheel\ncontinuous • axis Y\nr = 0.015 m • w = 0.020 m",
+      kind="motor",
+      parent="base_link",
+      frame="left_wheel",
+      joint_name="left_wheel_joint",
+      xyz="0,-0.05,-0.025",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="continuous",
+      geometry="cylinder",
+      radius="0.015",
+      width="0.020",
+      mass="0.30",
+      effort="100",
+      velocity="1.0",
+      damping="0.2",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    right_wheel [
+      label="right_wheel\ncontinuous • axis Y\nr = 0.015 m • w = 0.020 m",
+      kind="motor",
+      parent="base_link",
+      frame="right_wheel",
+      joint_name="right_wheel_joint",
+      xyz="0,0.05,-0.025",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="continuous",
+      geometry="cylinder",
+      radius="0.015",
+      width="0.020",
+      mass="0.30",
+      effort="100",
+      velocity="1.0",
+      damping="0.2",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    caster_frontal_wheel [
+      label="caster_frontal_wheel\nfixed • sphere r = 0.015 m",
+      kind="link",
+      parent="base_link",
+      frame="caster_frontal_wheel",
+      joint_name="caster_frontal_wheel_joint",
+      xyz="0.035,0,-0.025",
+      rpy="0,0,0",
+      geometry="sphere",
+      radius="0.015",
+      mass="0.10",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    caster_rear_wheel [
+      label="caster_rear_wheel\nfixed • sphere r = 0.015 m",
+      kind="link",
+      parent="base_link",
+      frame="caster_rear_wheel",
+      joint_name="caster_rear_wheel_joint",
+      xyz="-0.035,0,-0.025",
+      rpy="0,0,0",
+      geometry="sphere",
+      radius="0.015",
+      mass="0.10",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+  }
+
+  subgraph cluster_compute {
+    label="Compute / controllers";
+    style="rounded,dashed";
+    color="#c4b5fd";
+    fontcolor="#5b21b6";
+    fontname="Helvetica";
+
+    teleop [
+      label="teleop_twist_keyboard\n/cmd_vel publisher",
+      kind="ros_node",
+      pkg="teleop_twist_keyboard",
+      exec="teleop_twist_keyboard",
+      fillcolor="#ede9fe",
+      color="#7c3aed"
+    ];
+
+    diffbot_base_controller [
+      label="diffbot_base_controller\ndiff_drive_controller\n(wheel_separation 0.10, wheel_radius 0.015)",
+      kind="ros_node",
+      pkg="controller_manager",
+      exec="spawner",
+      controller_type="diff_drive_controller/DiffDriveController",
+      controller_name="diffbot_base_controller",
+      wheel_separation="0.10",
+      wheel_radius="0.015",
+      wheel_separation_multiplier="1.0",
+      left_wheel_radius_multiplier="1.0",
+      right_wheel_radius_multiplier="1.0",
+      publish_limited_velocity="true",
+      publish_rate="50.0",
+      odom_frame_id="odom",
+      base_frame_id="base_link",
+      open_loop="true",
+      enable_odom_tf="true",
+      cmd_vel_timeout="0.5",
+      "linear.x.max_velocity"="1.0",
+      "linear.x.min_velocity"="-1.0",
+      "linear.x.max_acceleration"="1.0",
+      "angular.z.max_velocity"="1.0",
+      "angular.z.min_velocity"="-1.0",
+      "angular.z.max_acceleration"="1.0",
+      "angular.z.min_acceleration"="-1.0",
+      fillcolor="#ede9fe",
+      color="#7c3aed"
+    ];
+  }
+
+  teleop -> diffbot_base_controller [
+    label="cmd_vel\nTwistStamped",
+    port="cmd_vel",
+    topic="/cmd_vel",
+    msg_type="geometry_msgs/msg/TwistStamped",
+    qos="reliable"
+  ];
+  diffbot_base_controller -> left_wheel  [label="velocity", port="velocity"];
+  diffbot_base_controller -> right_wheel [label="velocity", port="velocity"];
+}

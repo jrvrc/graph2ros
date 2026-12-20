@@ -1,0 +1,20 @@
+# TurtleBot3 Waffle Pi example catalog overrides.
+# The upstream TurtleBot3 uses Dynamixel SDK inside turtlebot3_node rather than
+# ros2_control, so wheel actuators carry a control port but no ros2_control spec.
+version: 1
+
+kinds:
+  tb3_wheel:
+    category: actuator
+    frame: "{name}"
+    urdf:
+      joint_type: continuous
+      axis: [0.0, 0.0, 1.0]
+      geometry: cylinder
+      radius: 0.033
+      length: 0.018
+      mass: 0.02849894
+    inputs:
+      velocity:
+        interface: velocity
+        unit: rad/s

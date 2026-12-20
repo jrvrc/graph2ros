@@ -226,13 +226,20 @@ def _controller_type(node: NodeIR) -> str | None:
 
 
 def _controller_name(node: NodeIR, controller_type: str) -> str:
+    override = node.params.get("controller_name", node.props.get("controller_name"))
+    if override is not None:
+        return str(override)
     if "diff_drive_controller" in controller_type or "diff_drive" in node.name:
         return "diff_drive_controller"
     return node.name
 
 
 def _controller_params(node: NodeIR) -> dict[str, Any]:
-    return {key: value for key, value in node.params.items() if key != "controller_type"}
+    return {
+        key: value
+        for key, value in node.params.items()
+        if key not in {"controller_type", "controller_name"}
+    }
 
 
 def _edge_key(edge: EdgeIR) -> tuple[Any, ...]:
@@ -300,6 +307,8 @@ def _node_urdf_fingerprint(node: NodeIR) -> tuple[Any, ...]:
         node.kind,
         node.category,
         node.parent,
+        node.frame_id,
+        node.joint_name,
         node.xyz,
         node.rpy,
         node.axis,

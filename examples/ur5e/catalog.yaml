@@ -1,0 +1,30 @@
+# Universal Robots UR5e example catalog overrides.
+# Defines a revolute arm-joint actuator with mock hardware exposing all three
+# UR command/state interfaces (position, velocity, effort).
+version: 1
+
+kinds:
+  ur_joint:
+    category: actuator
+    frame: "{name}"
+    urdf:
+      joint_type: revolute
+      axis: [0.0, 0.0, 1.0]
+      geometry: cylinder
+      radius: 0.05
+      length: 0.10
+      mass: 1.0
+    ros2_control:
+      hardware_plugin: mock_components/GenericSystem
+      command_interfaces: [position, velocity, effort]
+      state_interfaces: [position, velocity, effort]
+    inputs:
+      position:
+        interface: position
+        unit: rad
+      velocity:
+        interface: velocity
+        unit: rad/s
+      effort:
+        interface: effort
+        unit: Nm
