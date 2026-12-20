@@ -165,10 +165,8 @@ class Reconciler:
         self.session = ReconcileSession(graph, self.executors)
         self._last_digest = digest
         self.logger.info(
-            "graph2ros reconciler initialized from %s (%d nodes, %d edges)",
-            self.manifest_path,
-            len(graph.nodes),
-            len(graph.edges),
+            f"graph2ros reconciler initialized from {self.manifest_path} "
+            f"({len(graph.nodes)} nodes, {len(graph.edges)} edges)"
         )
         return graph
 
@@ -181,17 +179,11 @@ class Reconciler:
         for result in results:
             if result.success:
                 self.logger.info(
-                    "applied %s target=%s: %s",
-                    result.action_type,
-                    result.target,
-                    result.detail,
+                    f"applied {result.action_type} target={result.target}: {result.detail}"
                 )
             else:
                 self.logger.error(
-                    "failed %s target=%s: %s",
-                    result.action_type,
-                    result.target,
-                    result.detail,
+                    f"failed {result.action_type} target={result.target}: {result.detail}"
                 )
 
     def apply_snapshot(

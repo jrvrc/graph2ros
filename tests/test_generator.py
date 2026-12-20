@@ -74,11 +74,26 @@ def test_controllers_yaml_is_valid_and_describes_control(tmp_path: Path) -> None
         "diff_drive_controller/DiffDriveController"
     )
     drive_params = payload["diff_drive_controller"]["ros__parameters"]
-    assert drive_params["left_wheel_names"] == ["wheel_left"]
-    assert drive_params["right_wheel_names"] == ["wheel_right"]
+    assert drive_params["left_wheel_names"] == ["wheel_left_joint"]
+    assert drive_params["right_wheel_names"] == ["wheel_right_joint"]
     assert drive_params["wheel_separation"] == pytest.approx(0.33)
     assert drive_params["wheel_radius"] == pytest.approx(0.05)
+    assert drive_params["use_stamped_vel"] is True
     assert payload["joint_state_broadcaster"]["ros__parameters"] == {}
+
+
+def test_controllers_yaml_uses_unstamped_vel_for_twist_cmd_vel() -> None:
+    graph = resolve_dot(EXAMPLE)
+    desired = graph.model_copy(deep=True)
+    edge = next(
+        edge
+        for edge in desired.edges
+        if edge.source == "teleop" and edge.target == "diff_drive_ctrl"
+    )
+    edge.msg_type = "geometry_msgs/msg/Twist"
+    payload = yaml.safe_load(render_controllers_yaml(desired))
+    drive_params = payload["diff_drive_controller"]["ros__parameters"]
+    assert drive_params["use_stamped_vel"] is False
 
 
 def test_node_params_yaml_is_valid(tmp_path: Path) -> None:
@@ -141,6 +156,13 @@ def test_urdf_xacro_is_valid_xml_and_contains_robot_description(tmp_path: Path) 
 
     controls = root.findall("ros2_control")
     assert {xml.attrib["name"] for xml in controls} == {"wheel_left", "wheel_right"}
+    control_joints = {
+        joint.attrib["name"]
+        for control in controls
+        for joint in control.findall("joint")
+    }
+    assert control_joints == {"wheel_left_joint", "wheel_right_joint"}
+    assert control_joints <= set(joints)
     plugin = controls[0].find("hardware/plugin")
     assert plugin is not None and plugin.text == "mock_components/GenericSystem"
     assert controls[0].find("joint/command_interface").attrib["name"] == "velocity"  # type: ignore[union-attr]
@@ -160,8 +182,15 @@ def test_launch_file_is_valid_python_with_remappings(tmp_path: Path) -> None:
     )
     assert "robot_state_publisher" in text
     assert "ros2_control_node" in text
+    control_section = text.split('executable="ros2_control_node"', 1)[1].split("),", 1)[0]
+    assert "robot_description" in control_section
+    assert "controllers.yaml" in control_section
     assert "diff_drive_controller" in text
     assert "controller_manager" in text
+    assert '"--param-file"' in text
+    assert '"--controller-ros-args"' in text
+    assert "-r ~/cmd_vel:=/cmd_vel" in text
+    assert "-r ~/odom:=/odom" in text
     # The spawner manifest node is replaced by explicit controller spawner actions.
     assert "executable='spawner'" not in text
 

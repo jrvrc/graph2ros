@@ -59,6 +59,19 @@ class RecordingLogger:
         self.warnings.append(message % args if args else message)
 
 
+class StrictSingleMessageLogger:
+    """Mimic rclpy's RcutilsLogger, which accepts only a single message string."""
+
+    def __init__(self) -> None:
+        self.messages: list[str] = []
+
+    def info(self, message: str) -> None:
+        self.messages.append(message)
+
+    def error(self, message: str) -> None:
+        self.messages.append(message)
+
+
 class RecordingExecutor:
     def __init__(self, *, fail_on: str | None = None) -> None:
         self.actions: list[Any] = []
@@ -109,6 +122,29 @@ def test_logging_executor_dry_run_and_apply_plan() -> None:
     assert "dry-run" in results[0].detail
     assert logger.infos
     assert '"RestartNode"' in logger.infos[0]
+
+
+def test_logging_executor_and_reconciler_support_ros_style_logger(
+    tmp_path: Path,
+) -> None:
+    logger = StrictSingleMessageLogger()
+    desired = resolve_dot(EXAMPLE).model_copy(deep=True)
+    desired.node_map["lidar_front"].params["rate"] = 20
+    plan = ReconcilePlan(actions=[RestartNode(node="lidar_front")])
+    results = apply_plan(plan, LoggingExecutor(logger))
+    assert results[0].success
+    assert logger.messages and '"RestartNode"' in logger.messages[0]
+
+    dot = tmp_path / "robot.dot"
+    dot.write_text(EXAMPLE.read_text(), encoding="utf-8")
+    logger2 = StrictSingleMessageLogger()
+    reconciler = Reconciler(dot, executors=[LoggingExecutor(logger2)], logger=logger2)
+    reconciler.initialize()
+    dot.write_text(EXAMPLE.read_text().replace('rate="10"', 'rate="20"'), encoding="utf-8")
+    outcome = reconciler.poll()
+    assert outcome is not None
+    assert outcome[1][0].success
+    assert len(logger2.messages) >= 3
 
 
 def test_reconcile_session_applies_and_updates_current() -> None:

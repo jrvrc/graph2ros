@@ -197,7 +197,9 @@ class LoggingExecutor:
 
     def apply(self, action: Action) -> ExecutionResult:
         payload = action.model_dump(mode="json", exclude_none=True)
-        self.logger.info("dry-run action: %s", json.dumps(payload, sort_keys=True, default=str))
+        self.logger.info(
+            f"dry-run action: {json.dumps(payload, sort_keys=True, default=str)}"
+        )
         result = ExecutionResult(
             action_type=action.type,
             success=True,

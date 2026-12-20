@@ -46,7 +46,7 @@
     <hardware>
       <plugin>{{ control.hardware_plugin | e }}</plugin>
     </hardware>
-    <joint name="{{ control.name | e }}">
+    <joint name="{{ control.joint_name | e }}">
 {% for iface in control.command_interfaces %}
       <command_interface name="{{ iface | e }}"/>
 {% endfor %}

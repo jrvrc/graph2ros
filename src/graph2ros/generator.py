@@ -158,17 +158,23 @@ def _link_context(node: NodeIR) -> dict[str, Any]:
     }
 
 
+def _joint_name(node: NodeIR) -> str:
+    return f"{node.name}_joint"
+
+
 def _ros2_control_context(node: NodeIR) -> dict[str, Any]:
     spec = node.ros2_control
     if spec is None:
         return {
             "name": node.name,
+            "joint_name": _joint_name(node),
             "hardware_plugin": "mock_components/GenericSystem",
             "command_interfaces": ["velocity"],
             "state_interfaces": ["position", "velocity"],
         }
     return {
         "name": node.name,
+        "joint_name": _joint_name(node),
         "hardware_plugin": spec.hardware_plugin,
         "command_interfaces": list(spec.command_interfaces),
         "state_interfaces": list(spec.state_interfaces),
@@ -193,7 +199,7 @@ def _urdf_context(graph: RobotGraphIR) -> dict[str, Any]:
         axis = _vector(node.axis, node=node, field_name="axis")
         joints.append(
             {
-                "name": f"{node.name}_joint",
+                "name": _joint_name(node),
                 "parent": node.parent,
                 "child": node.name,
                 "type": joint_type,
@@ -234,6 +240,23 @@ def _wheel_positions(graph: RobotGraphIR, controller: NodeIR, motors: list[NodeI
     return ordered
 
 
+def _uses_stamped_cmd_vel(graph: RobotGraphIR, controller: NodeIR) -> bool:
+    """Infer ``diff_drive_controller`` velocity message type from its cmd_vel edge."""
+    for edge in graph.edges:
+        if edge.kind != "topic" or edge.target != controller.name:
+            continue
+        names = (edge.target_port, edge.port, edge.topic)
+        if not any(name and "cmd_vel" in name for name in names):
+            continue
+        msg_type = (edge.msg_type or "").strip().lower()
+        if msg_type.endswith("twiststamped"):
+            return True
+        if msg_type.endswith("twist"):
+            return False
+    # Modern ros2_control diff_drive_controller accepts TwistStamped by default.
+    return True
+
+
 def _controller_context(graph: RobotGraphIR) -> dict[str, Any]:
     motors = [
         node
@@ -254,7 +277,7 @@ def _controller_context(graph: RobotGraphIR) -> dict[str, Any]:
             }
         )
         controller_params.append({"name": "joint_state_broadcaster", "params": {}})
-        spawners.append({"name": "joint_state_broadcaster"})
+        spawners.append({"name": "joint_state_broadcaster", "ros_args": ""})
 
     for node in graph.nodes:
         controller_type_raw = node.params.get(
@@ -290,8 +313,13 @@ def _controller_context(graph: RobotGraphIR) -> dict[str, Any]:
                     else:
                         right_wheels.extend(remaining)
 
-            params.setdefault("left_wheel_names", [motor.name for motor in left_wheels])
-            params.setdefault("right_wheel_names", [motor.name for motor in right_wheels])
+            params.setdefault(
+                "left_wheel_names", [_joint_name(motor) for motor in left_wheels]
+            )
+            params.setdefault(
+                "right_wheel_names", [_joint_name(motor) for motor in right_wheels]
+            )
+            params.setdefault("use_stamped_vel", _uses_stamped_cmd_vel(graph, node))
             if "wheel_separation" not in params:
                 if len(left_wheels) == 1 and len(right_wheels) == 1:
                     left_y = _vector(
@@ -317,7 +345,15 @@ def _controller_context(graph: RobotGraphIR) -> dict[str, Any]:
                     params["wheel_radius"] = 0.05
         manager_controllers.append({"name": controller_name, "type": controller_type})
         controller_params.append({"name": controller_name, "params": params})
-        spawners.append({"name": controller_name})
+        remappings = _node_remappings(graph, node, private=True)
+        spawners.append(
+            {
+                "name": controller_name,
+                "ros_args": " ".join(
+                    f"-r {source}:={target}" for source, target in remappings
+                ),
+            }
+        )
 
     has_control = bool(motors or manager_controllers)
     return {
@@ -359,17 +395,27 @@ def render_node_params(graph: RobotGraphIR) -> dict[str, str]:
     return result
 
 
-def _node_remappings(graph: RobotGraphIR, node: NodeIR) -> list[list[str]]:
+def _node_remappings(
+    graph: RobotGraphIR, node: NodeIR, *, private: bool = False
+) -> list[list[str]]:
     remappings: set[tuple[str, str]] = set()
     for edge in graph.edges:
         if edge.kind != "topic" or not edge.topic:
             continue
         if edge.source == node.name:
-            from_topic = edge.source_port or edge.port or edge.topic.lstrip("/")
-            remappings.add((str(from_topic), edge.topic))
+            from_topic = str(
+                edge.source_port or edge.port or edge.topic.lstrip("/")
+            )
+            if private and not from_topic.startswith(("/", "~")):
+                from_topic = f"~/{from_topic}"
+            remappings.add((from_topic, edge.topic))
         if edge.target == node.name:
-            from_topic = edge.target_port or edge.port or edge.topic.lstrip("/")
-            remappings.add((str(from_topic), edge.topic))
+            from_topic = str(
+                edge.target_port or edge.port or edge.topic.lstrip("/")
+            )
+            if private and not from_topic.startswith(("/", "~")):
+                from_topic = f"~/{from_topic}"
+            remappings.add((from_topic, edge.topic))
     return [list(item) for item in sorted(remappings)]
 
 

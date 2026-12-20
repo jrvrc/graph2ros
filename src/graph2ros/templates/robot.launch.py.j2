@@ -36,7 +36,10 @@ def generate_launch_description():
             package="controller_manager",
             executable="ros2_control_node",
             name="controller_manager",
-            parameters=[os.path.join(launch_dir, "controllers.yaml")],
+            parameters=[
+                {"robot_description": robot_description, "use_sim_time": use_sim_time},
+                os.path.join(launch_dir, "controllers.yaml"),
+            ],
             output="screen",
         ),
 {% endif %}
@@ -63,6 +66,12 @@ def generate_launch_description():
                 {{ spawner.name | pyrepr }},
                 "--controller-manager",
                 "/controller_manager",
+                "--param-file",
+                os.path.join(launch_dir, "controllers.yaml"),
+{% if spawner.ros_args %}
+                "--controller-ros-args",
+                {{ spawner.ros_args | pyrepr }},
+{% endif %}
             ],
             output="screen",
         ),
