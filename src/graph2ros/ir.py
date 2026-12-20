@@ -161,7 +161,7 @@ class EdgeIR(BaseModel):
     source_port: str | None = None
     target_port: str | None = None
     label: str | None = None
-    kind: Literal["topic", "control"] = "topic"
+    kind: Literal["topic", "control", "kinematic"] = "topic"
     msg_type: str | None = None
     qos: str | None = None
     qos_profile: QoSProfileIR | None = None

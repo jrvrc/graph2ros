@@ -289,7 +289,9 @@ def _check_unknown_kinds(
 def _check_frames(report: ValidationReport, graph: RobotGraphIR) -> None:
     frames: dict[str, list[str]] = {}
     for node in graph.nodes:
-        if node.frame_id:
+        # Compute-node ``frame`` parameters may legitimately reference a TF
+        # frame owned by a physical link; only physical nodes publish TF.
+        if node.frame_id and node.is_physical:
             frames.setdefault(node.frame_id, []).append(node.name)
     for frame_id, names in frames.items():
         if len(names) > 1:
@@ -468,6 +470,238 @@ def _check_control_edge(
         )
 
 
+def _check_kinematic_edge(
+    report: ValidationReport,
+    graph: RobotGraphIR,
+    edge: EdgeIR,
+) -> None:
+    """Validate only endpoint existence for visual-only kinematic edges."""
+    edge_label = f"{edge.source}->{edge.target}"
+    node_map = graph.node_map
+    if edge.source not in node_map:
+        report.add(
+            "unknown_endpoint",
+            f"Edge source node '{edge.source}' does not exist",
+            edge=edge_label,
+        )
+    if edge.target not in node_map:
+        report.add(
+            "unknown_endpoint",
+            f"Edge target node '{edge.target}' does not exist",
+            edge=edge_label,
+        )
+
+
+def _as_bool(value: Any) -> bool | None:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in {"true", "1", "yes", "on"}:
+            return True
+        if lowered in {"false", "0", "no", "off"}:
+            return False
+    return None
+
+
+def _node_param(node: NodeIR, key: str) -> Any:
+    if key in node.params:
+        return node.params[key]
+    if key in node.props:
+        return node.props[key]
+    return None
+
+
+def _controller_type(node: NodeIR) -> str:
+    raw = node.params.get("controller_type", node.props.get("controller_type"))
+    return str(raw) if raw is not None else ""
+
+
+def _is_diff_drive_controller(node: NodeIR) -> bool:
+    return "diff_drive_controller" in _controller_type(node).lower()
+
+
+def _is_turtlebot3_node(node: NodeIR) -> bool:
+    return (
+        node.name.lower() == "turtlebot3_node"
+        or (node.pkg or "").lower() == "turtlebot3_node"
+        or (node.executable or "").lower() == "turtlebot3_ros"
+    )
+
+
+def _is_nav2_controller(node: NodeIR) -> bool:
+    name = node.name.lower()
+    package = (node.pkg or "").lower()
+    executable = (node.executable or "").lower()
+    return (
+        name in {"nav2_controller", "controller_server"}
+        or package == "nav2_controller"
+        or (executable == "controller_server" and "nav2" in (name + package))
+    )
+
+
+def _is_slam_toolbox(node: NodeIR) -> bool:
+    return (
+        "slam_toolbox" in node.name.lower()
+        or (node.pkg or "").lower() == "slam_toolbox"
+        or "slam_toolbox" in (node.executable or "").lower()
+    )
+
+
+def _is_amcl(node: NodeIR) -> bool:
+    return (
+        "amcl" in node.name.lower()
+        or (node.pkg or "").lower() == "nav2_amcl"
+        or (node.executable or "").lower() == "amcl"
+    )
+
+
+def _is_ekf_node(node: NodeIR) -> bool:
+    return (
+        "ekf" in node.name.lower()
+        or "ekf" in (node.executable or "").lower()
+        or (node.pkg or "").lower() == "robot_localization"
+    )
+
+
+def _check_tf_authorities(report: ValidationReport, graph: RobotGraphIR) -> None:
+    slam_nodes = [node for node in graph.nodes if _is_slam_toolbox(node)]
+    amcl_nodes = [node for node in graph.nodes if _is_amcl(node)]
+    if slam_nodes and amcl_nodes:
+        report.add(
+            "tf_conflict",
+            "slam_toolbox and amcl both broadcast the map -> odom transform; "
+            "run mapping (slam_toolbox) or localization (amcl) mode, not both",
+            node=slam_nodes[0].name,
+        )
+
+    ekf_nodes = [node for node in graph.nodes if _is_ekf_node(node)]
+    if not ekf_nodes:
+        return
+    ekf_names = ", ".join(node.name for node in ekf_nodes)
+    for node in graph.nodes:
+        if not _is_diff_drive_controller(node):
+            continue
+        raw_flag = _node_param(node, "enable_odom_tf")
+        enabled = True if raw_flag is None else _as_bool(raw_flag)
+        if enabled is not False:
+            report.add(
+                "tf_conflict",
+                f"diff_drive_controller node '{node.name}' publishes odom -> base_link "
+                f"(enable_odom_tf is not false) while EKF node(s) {ekf_names} also "
+                "publish odom -> base_link; set enable_odom_tf=\"false\"",
+                node=node.name,
+            )
+
+
+def _stamped_cmd_vel_flag(node: NodeIR) -> str | None:
+    if _is_diff_drive_controller(node):
+        return "use_stamped_vel"
+    if _is_turtlebot3_node(node) or _is_nav2_controller(node):
+        return "enable_stamped_cmd_vel"
+    return None
+
+
+def _check_cmd_vel_stamping(report: ValidationReport, graph: RobotGraphIR) -> None:
+    for edge in graph.edges:
+        if edge.kind != "topic" or not edge.msg_type:
+            continue
+        msg_name = edge.msg_type.rsplit("/", 1)[-1].strip()
+        if msg_name not in {"Twist", "TwistStamped"}:
+            continue
+        target = graph.node_map.get(edge.target)
+        if target is None:
+            continue
+        flag_name = _stamped_cmd_vel_flag(target)
+        if flag_name is None:
+            continue
+        raw_flag = _node_param(target, flag_name)
+        flag = _as_bool(raw_flag)
+        expects_stamped = msg_name == "TwistStamped"
+        edge_label = f"{edge.source}->{edge.target}"
+        if flag is None:
+            report.add(
+                "cmd_vel_stamp_mismatch",
+                f"Edge publishes {edge.msg_type} to '{target.name}' but "
+                f"{flag_name} is not set; set {flag_name}=\""
+                f"{str(expects_stamped).lower()}\" to match the message type",
+                severity="warning",
+                edge=edge_label,
+            )
+        elif flag != expects_stamped:
+            report.add(
+                "cmd_vel_stamp_mismatch",
+                f"Edge publishes {edge.msg_type} to '{target.name}' but "
+                f"{flag_name}=\"{str(flag).lower()}\"; set "
+                f"{flag_name}=\"{str(expects_stamped).lower()}\"",
+                edge=edge_label,
+            )
+
+
+def _check_edge_port_names(report: ValidationReport, graph: RobotGraphIR) -> None:
+    for edge in graph.edges:
+        if edge.kind == "kinematic":
+            continue
+        if edge.port is not None and edge.port.startswith("/"):
+            report.add(
+                "invalid_port",
+                f"Edge port '{edge.port}' starts with '/'; use a logical source port "
+                "name and put subscriber remaps in 'target_port' or 'remap'",
+                edge=f"{edge.source}->{edge.target}",
+            )
+
+
+def _check_geometry_attributes(report: ValidationReport, graph: RobotGraphIR) -> None:
+    for node in graph.nodes:
+        urdf = node.urdf
+        if urdf is None or (urdf.geometry or "").lower() != "cylinder":
+            continue
+        width = urdf.props.get("width_attr")
+        if width is None:
+            width = node.props.get("width")
+        length_explicit = urdf.props.get("length_attr") is not None
+        if width is not None and not length_explicit:
+            report.add(
+                "geometry_attr_typo",
+                f"Cylinder node '{node.name}' specifies 'width' without 'length'; "
+                "use length=... (Graphviz reserves width/height for node layout)",
+                severity="warning",
+                node=node.name,
+            )
+
+
+def _check_rep103_wheels(report: ValidationReport, graph: RobotGraphIR) -> None:
+    for node in graph.nodes:
+        lowered = node.name.lower()
+        if "wheel" not in lowered:
+            continue
+        if "left" in lowered:
+            side = "left"
+            expect_positive = True
+        elif "right" in lowered:
+            side = "right"
+            expect_positive = False
+        else:
+            continue
+        if _as_bool(_node_param(node, "allow_rep103_mismatch")) is True:
+            continue
+        try:
+            _, y, _ = parse_spatial(node.xyz, field_name="xyz")
+        except ValueError:
+            continue
+        if (expect_positive and y < -1e-9) or (not expect_positive and y > 1e-9):
+            report.add(
+                "rep103_wheel_side_mismatch",
+                f"{side.capitalize()} wheel node '{node.name}' has y={y:g}; "
+                "REP-103 defines +Y as left. Set allow_rep103_mismatch=\"true\" "
+                "only when intentionally mirroring an upstream description.",
+                severity="warning",
+                node=node.name,
+            )
+
+
 def validate_graph(
     graph: RobotGraphIR,
     *,
@@ -499,10 +733,17 @@ def validate_graph(
     _check_parent_graph(report, graph)
     _check_spatial_values(report, graph)
     _check_qos_names(report, graph)
+    _check_tf_authorities(report, graph)
+    _check_cmd_vel_stamping(report, graph)
+    _check_edge_port_names(report, graph)
+    _check_geometry_attributes(report, graph)
+    _check_rep103_wheels(report, graph)
 
     for edge in graph.edges:
         if edge.kind == "control":
             _check_control_edge(report, graph, edge)
+        elif edge.kind == "kinematic":
+            _check_kinematic_edge(report, graph, edge)
         else:
             _check_topic_edge(report, graph, edge)
 

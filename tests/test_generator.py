@@ -57,7 +57,7 @@ def test_generate_artifacts_example(tmp_path: Path) -> None:
     assert loaded.node_map["lidar_front"].executable == "rplidar_node"
     assert loaded.node_map["lidar_front"].params["rate"] == 10
     assert loaded.node_map["slam"].managed is True
-    assert len(loaded.edges) == 8
+    assert len(loaded.edges) == 13
 
 
 def test_controllers_yaml_is_valid_and_describes_control(tmp_path: Path) -> None:
@@ -85,6 +85,9 @@ def test_controllers_yaml_is_valid_and_describes_control(tmp_path: Path) -> None
 def test_controllers_yaml_uses_unstamped_vel_for_twist_cmd_vel() -> None:
     graph = resolve_dot(EXAMPLE)
     desired = graph.model_copy(deep=True)
+    ctrl = desired.node_map["diff_drive_ctrl"]
+    ctrl.params.pop("use_stamped_vel", None)
+    ctrl.props.pop("use_stamped_vel", None)
     edge = next(
         edge
         for edge in desired.edges
@@ -330,7 +333,7 @@ def test_joint_trajectory_controller_inferred_in_kinematic_order(tmp_path: Path)
     )
     params = payload["trajectory_controller"]["ros__parameters"]
     assert params["joints"] == ["shoulder_joint", "elbow_joint", "wrist_joint"]
-    assert params["command_interfaces"] == ["position", "velocity"]
+    assert params["command_interfaces"] == ["position"]
     assert params["state_interfaces"] == ["position", "velocity"]
 
 

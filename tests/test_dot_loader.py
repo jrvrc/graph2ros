@@ -114,7 +114,7 @@ def test_raw_json_roundtrip_and_to_dict() -> None:
     assert data["name"] == "diff_drive_bot"
     assert data["clusters"]["cluster_body"]["label"] == "Chassis"
     assert data["nodes"][0]["name"] == "base_link"
-    assert len(data["edges"]) == 8
+    assert len(data["edges"]) == 13
 
 
 def test_invalid_dot_raises_clean_syntax_error() -> None:

@@ -52,6 +52,75 @@ def _pyrepr(value: Any) -> str:
     return repr(value)
 
 
+def _merge_mappings(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(merged.get(key), dict) and isinstance(value, dict):
+            merged[key] = _merge_mappings(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _nest_dotted_params(params: dict[str, Any]) -> dict[str, Any]:
+    """Convert dotted ROS parameter keys into nested YAML mappings.
+
+    ROS 2 parameter files conventionally represent ``linear.x.max_velocity`` as
+    nested ``linear: {x: {max_velocity: ...}}`` mappings. Recursively nests both
+    dotted keys and any nested dictionaries already present in the value.
+    """
+    nested: dict[str, Any] = {}
+    for raw_key, raw_value in params.items():
+        key = str(raw_key)
+        value = _nest_dotted_params(raw_value) if isinstance(raw_value, dict) else raw_value
+        parts = key.split(".")
+        if any(not part for part in parts):
+            raise GenerationError(f"Invalid dotted parameter name: {key!r}")
+        cursor = nested
+        for part in parts[:-1]:
+            existing = cursor.get(part)
+            if existing is None:
+                child: dict[str, Any] = {}
+                cursor[part] = child
+                cursor = child
+            elif isinstance(existing, dict):
+                cursor = existing
+            else:
+                raise GenerationError(
+                    f"Parameter conflict: {key!r} nests under non-mapping key {part!r}"
+                )
+        leaf = parts[-1]
+        if leaf in cursor:
+            existing_leaf = cursor[leaf]
+            if isinstance(existing_leaf, dict) and isinstance(value, dict):
+                cursor[leaf] = _merge_mappings(existing_leaf, value)
+            else:
+                raise GenerationError(f"Parameter conflict: duplicate key {key!r}")
+        else:
+            cursor[leaf] = value
+    return nested
+
+
+def _render_yaml_param_lines(params: dict[str, Any], indent: int = 4) -> str:
+    """Render nested ROS parameter mappings as indented YAML lines."""
+    lines: list[str] = []
+
+    def walk(mapping: dict[str, Any], level: int) -> None:
+        for key, value in mapping.items():
+            prefix = f"{' ' * level}{_yaml_key(key)}"
+            if isinstance(value, dict):
+                if value:
+                    lines.append(f"{prefix}:")
+                    walk(value, level + 2)
+                else:
+                    lines.append(f"{prefix}: {{}}")
+            else:
+                lines.append(f"{prefix}: {_yaml_value(value)}")
+
+    walk(_nest_dotted_params(params), indent)
+    return "\n".join(lines)
+
+
 def _environment() -> Environment:
     env = Environment(
         loader=FileSystemLoader(str(_TEMPLATE_DIR)),
@@ -64,6 +133,7 @@ def _environment() -> Environment:
     env.filters["yaml_value"] = _yaml_value
     env.filters["yaml_key"] = _yaml_key
     env.filters["pyrepr"] = _pyrepr
+    env.filters["yaml_param_lines"] = _render_yaml_param_lines
     return env
 
 
@@ -361,9 +431,11 @@ def _common_interfaces(nodes: list[NodeIR], attr: str) -> list[str]:
 
 
 def _jtc_command_interfaces(common: list[str]) -> list[str]:
+    # JointTrajectoryController conventionally commands position only while
+    # reading both position and velocity state feedback. Explicit
+    # ``command_interfaces`` parameters can override this inference.
     if "position" in common:
-        selected: list[str] = [name for name in ("position", "velocity") if name in common]
-        return selected or ["position"]
+        return ["position"]
     if "velocity" in common:
         return ["velocity"]
     if "effort" in common:

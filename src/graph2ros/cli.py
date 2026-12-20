@@ -72,6 +72,10 @@ def validate_command(
         bool,
         typer.Option("--json", help="Emit validation report as JSON"),
     ] = False,
+    strict: Annotated[
+        bool,
+        typer.Option("--strict", help="Treat validation warnings as errors"),
+    ] = False,
 ) -> None:
     """Validate a DOT robot graph against the Device Catalog."""
     try:
@@ -87,9 +91,12 @@ def validate_command(
         _fail(str(exc))
         return
 
+    failed = not report.valid or (strict and bool(report.warnings))
     if json_output:
-        typer.echo(json.dumps(_report_to_dict(report), indent=2, sort_keys=True))
-    elif report.valid:
+        payload = _report_to_dict(report)
+        payload["valid"] = not failed
+        typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+    elif not failed:
         typer.echo(
             f"Valid: {graph.name} ({len(graph.nodes)} nodes, {len(graph.edges)} edges)"
         )
@@ -100,7 +107,9 @@ def validate_command(
             typer.echo(str(issue), err=True)
         for warning in report.warnings:
             typer.echo(str(warning), err=True)
-    if not report.valid:
+        if report.valid and strict:
+            typer.echo("Error: validation warnings treated as errors (--strict)", err=True)
+    if failed:
         raise typer.Exit(code=1)
 
 
@@ -122,6 +131,10 @@ def build_command(
             help="Permit node kinds not present in the Device Catalog",
         ),
     ] = False,
+    strict: Annotated[
+        bool,
+        typer.Option("--strict", help="Treat validation warnings as errors"),
+    ] = False,
 ) -> None:
     """Validate a DOT graph and generate static ROS 2 artifacts."""
     try:
@@ -133,9 +146,15 @@ def build_command(
             catalog=device_catalog,
             allow_unknown_kinds=allow_unknown_kinds,
         )
-        if not report.valid:
+        if not report.valid or (strict and report.warnings):
             for issue in report.errors:
                 typer.echo(str(issue), err=True)
+            for warning in report.warnings:
+                typer.echo(str(warning), err=True)
+            if report.valid and strict:
+                typer.echo(
+                    "Error: validation warnings treated as errors (--strict)", err=True
+                )
             raise typer.Exit(code=1)
         result = generate_artifacts(graph, out)
     except Graph2RosError as exc:

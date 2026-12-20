@@ -1,23 +1,29 @@
 digraph diff_drive_bot {
-  rankdir=LR;
-  node [shape=box, style=rounded, fontname="Helvetica"];
-  edge [fontname="Helvetica", fontsize=10];
+  graph [bgcolor="white", rankdir=TB, pad="0.2", nodesep="0.35", ranksep="0.45", fontname="Helvetica"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
+  edge [fontname="Helvetica", fontsize=10, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
 
   subgraph cluster_body {
     label="Chassis";
-    style=dashed;
+    style="rounded,dashed";
+    color="#94a3b8";
+    fontcolor="#334155";
 
     base_link [
       label="Base Link",
       kind="link",
       box="0.40,0.30,0.12",
-      mass="5.0"
+      mass="5.0",
+      fillcolor="#dbeafe",
+      color="#2563eb"
     ];
   }
 
   subgraph cluster_sensors {
     label="Sensors";
-    style=dashed;
+    style="rounded,dashed";
+    color="#86efac";
+    fontcolor="#166534";
 
     lidar_front [
       label="Front LiDAR",
@@ -27,7 +33,9 @@ digraph diff_drive_bot {
       frame="lidar_front",
       xyz="0.16,0.0,0.12",
       rpy="0.0,0.0,0.0",
-      rate="10"
+      rate="10",
+      fillcolor="#dcfce7",
+      color="#16a34a"
     ];
 
     camera_front [
@@ -38,7 +46,9 @@ digraph diff_drive_bot {
       frame="camera_front",
       xyz="0.20,0.0,0.04",
       rpy="0.0,0.0,0.0",
-      fps="30"
+      fps="30",
+      fillcolor="#dcfce7",
+      color="#16a34a"
     ];
 
     imu_base [
@@ -49,13 +59,17 @@ digraph diff_drive_bot {
       frame="imu_base",
       xyz="0.0,0.0,0.06",
       rpy="0.0,0.0,0.0",
-      rate="100"
+      rate="100",
+      fillcolor="#dcfce7",
+      color="#16a34a"
     ];
   }
 
   subgraph cluster_actuators {
     label="Actuators (ros2_control)";
-    style=dashed;
+    style="rounded,dashed";
+    color="#fdba74";
+    fontcolor="#9a3412";
 
     wheel_left [
       label="Left Wheel",
@@ -68,7 +82,9 @@ digraph diff_drive_bot {
       axis="0,0,1",
       joint_type="continuous",
       radius="0.05",
-      width="0.03"
+      length="0.03",
+      fillcolor="#ffedd5",
+      color="#ea580c"
     ];
 
     wheel_right [
@@ -82,19 +98,25 @@ digraph diff_drive_bot {
       axis="0,0,1",
       joint_type="continuous",
       radius="0.05",
-      width="0.03"
+      length="0.03",
+      fillcolor="#ffedd5",
+      color="#ea580c"
     ];
   }
 
   subgraph cluster_compute {
     label="Compute Nodes";
-    style=dashed;
+    style="rounded,dashed";
+    color="#c4b5fd";
+    fontcolor="#5b21b6";
 
     teleop [
       label="Teleop",
       kind="ros_node",
       pkg="teleop_twist_keyboard",
-      exec="teleop_twist_keyboard"
+      exec="teleop_twist_keyboard",
+      fillcolor="#ede9fe",
+      color="#7c3aed"
     ];
 
     diff_drive_ctrl [
@@ -104,14 +126,20 @@ digraph diff_drive_bot {
       exec="spawner",
       controller_type="diff_drive_controller/DiffDriveController",
       wheel_separation="0.33",
-      wheel_radius="0.05"
+      wheel_radius="0.05",
+      use_stamped_vel="true",
+      enable_odom_tf="false",
+      fillcolor="#ede9fe",
+      color="#7c3aed"
     ];
 
     ekf_odom [
       label="EKF Odometry",
       kind="ros_node",
       pkg="robot_localization",
-      exec="ekf_node"
+      exec="ekf_node",
+      fillcolor="#ede9fe",
+      color="#7c3aed"
     ];
 
     slam [
@@ -119,7 +147,9 @@ digraph diff_drive_bot {
       kind="ros_node",
       pkg="slam_toolbox",
       exec="async_slam_toolbox_node",
-      managed="true"
+      managed="true",
+      fillcolor="#ede9fe",
+      color="#7c3aed"
     ];
 
     vision_node [
@@ -127,11 +157,20 @@ digraph diff_drive_bot {
       kind="ros_node",
       pkg="image_proc",
       exec="rectify_node",
-      managed="true"
+      managed="true",
+      fillcolor="#ede9fe",
+      color="#7c3aed"
     ];
   }
 
-  # Logical routing
+  // Kinematic / TF tree (visual only; not DDS routing)
+  base_link -> lidar_front       [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> camera_front      [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> imu_base          [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> wheel_left        [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> wheel_right       [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+
+  // Logical routing
   teleop          -> diff_drive_ctrl [label="cmd_vel",  port="cmd_vel",  msg_type="geometry_msgs/msg/TwistStamped", qos="reliable"];
   diff_drive_ctrl -> wheel_left      [label="velocity", port="velocity"];
   diff_drive_ctrl -> wheel_right     [label="velocity", port="velocity"];

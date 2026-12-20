@@ -1,5 +1,5 @@
 digraph ur5e {
-  graph [bgcolor="white", rankdir=LR, pad="0.2", nodesep="0.35", ranksep="0.45", fontname="Helvetica"];
+  graph [bgcolor="white", rankdir=TB, pad="0.2", nodesep="0.35", ranksep="0.45", fontname="Helvetica"];
   node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
   edge  [fontname="Helvetica", fontsize=10, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
 
@@ -70,7 +70,7 @@ digraph ur5e {
     fontname="Helvetica";
 
     shoulder_link [
-      label="shoulder_link\nshoulder_pan_joint • revolute Z\n±2π rad • 150 Nm • π rad/s • 3.761 kg",
+      label="shoulder_link\nshoulder_pan_joint • Z ±2π • 150 Nm • π/s • 3.761 kg",
       kind="ur_joint",
       parent="base_link_inertia",
       frame="shoulder_link",
@@ -94,7 +94,7 @@ digraph ur5e {
     ];
 
     upper_arm_link [
-      label="upper_arm_link\nshoulder_lift_joint • revolute Z\n±2π rad • 150 Nm • π rad/s • 8.058 kg",
+      label="upper_arm_link\nshoulder_lift_joint • Z ±2π • 150 Nm • π/s • 8.058 kg",
       kind="ur_joint",
       parent="shoulder_link",
       frame="upper_arm_link",
@@ -118,7 +118,7 @@ digraph ur5e {
     ];
 
     forearm_link [
-      label="forearm_link\nelbow_joint • revolute Z\n±π rad • 150 Nm • π rad/s • 2.846 kg",
+      label="forearm_link\nelbow_joint • Z ±π • 150 Nm • π/s • 2.846 kg",
       kind="ur_joint",
       parent="upper_arm_link",
       frame="forearm_link",
@@ -142,7 +142,7 @@ digraph ur5e {
     ];
 
     wrist_1_link [
-      label="wrist_1_link\nwrist_1_joint • revolute Z\n±2π rad • 28 Nm • π rad/s • 1.370 kg",
+      label="wrist_1_link\nwrist_1_joint • Z ±2π • 28 Nm • π/s • 1.370 kg",
       kind="ur_joint",
       parent="forearm_link",
       frame="wrist_1_link",
@@ -166,7 +166,7 @@ digraph ur5e {
     ];
 
     wrist_2_link [
-      label="wrist_2_link\nwrist_2_joint • revolute Z\n±2π rad • 28 Nm • π rad/s • 1.300 kg",
+      label="wrist_2_link\nwrist_2_joint • Z ±2π • 28 Nm • π/s • 1.300 kg",
       kind="ur_joint",
       parent="wrist_1_link",
       frame="wrist_2_link",
@@ -190,7 +190,7 @@ digraph ur5e {
     ];
 
     wrist_3_link [
-      label="wrist_3_link\nwrist_3_joint • revolute Z\n±2π rad • 28 Nm • π rad/s • 0.365 kg",
+      label="wrist_3_link\nwrist_3_joint • Z ±2π • 28 Nm • π/s • 0.365 kg",
       kind="ur_joint",
       parent="wrist_2_link",
       frame="wrist_3_link",
@@ -269,7 +269,7 @@ digraph ur5e {
     fontname="Helvetica";
 
     arm_controller [
-      label="arm_controller\njoint_trajectory_controller\nposition + velocity\ncommand / state interfaces",
+      label="arm_controller\njoint_trajectory_controller\ncommand: position\nstate: position + velocity",
       kind="ros_node",
       pkg="controller_manager",
       exec="spawner",
@@ -280,6 +280,21 @@ digraph ur5e {
     ];
   }
 
+  // Kinematic / TF chain (visual only; not DDS routing)
+  world -> base_link                [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> base_link_inertia    [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> base                 [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link_inertia -> shoulder_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  shoulder_link -> upper_arm_link   [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  upper_arm_link -> forearm_link    [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  forearm_link -> wrist_1_link      [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  wrist_1_link -> wrist_2_link      [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  wrist_2_link -> wrist_3_link      [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  wrist_3_link -> flange            [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  flange -> tool0                   [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  wrist_3_link -> ft_frame          [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+
+  // Joint command interfaces (position command, position + velocity state feedback)
   arm_controller -> shoulder_link  [label="position", port="position"];
   arm_controller -> upper_arm_link [label="position", port="position"];
   arm_controller -> forearm_link   [label="position", port="position"];

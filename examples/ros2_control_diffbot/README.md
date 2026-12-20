@@ -21,6 +21,17 @@ Minimal two-wheel differential-drive mobile base with mock hardware,
   Upstream `example_2/doc/diffbot.png` is a dark RViz screenshot, so it was not
   reused. No upstream screenshot or binary asset is vendored in this repository.
 
+### REP-103 wheel coordinate note
+
+The pinned upstream `ros2_control_demo_description/diffbot/urdf/diffbot_description.urdf.xacro`
+places `left_wheel_joint` at `y = -base_width/2 = -0.05` and
+`right_wheel_joint` at `y = +base_width/2 = +0.05`. That is opposite ROS
+REP-103 (`+Y` is left). This example matches upstream faithfully so generated
+TF trees and controller geometry remain parity-checked, and marks both wheels
+with `allow_rep103_mismatch="true"` to suppress the validator's REP-103 warning.
+Remove that flag (and swap the wheel Y signs) if you want a strict REP-103
+mobile base instead.
+
 ## Parity check (upstream vs. `graph2ros`)
 
 | Aspect | Upstream (`diffbot.urdf.xacro` / `diffbot_controllers.yaml`) | `graph2ros` output | Result |
@@ -29,8 +40,8 @@ Minimal two-wheel differential-drive mobile base with mock hardware,
 | Joints | 4 joints: 2 `continuous` wheels (`left_wheel_joint`, `right_wheel_joint`), 2 `fixed` casters | Same 4 joint names, parent/child links, types, origins, axes, and `continuous` limits (`effort=100`, `velocity=1.0`) | Exact |
 | Kinematic tree | Root `base_link`; wheels and casters attached to `base_link` | Same TF tree | Exact |
 | `<ros2_control>` | `mock_components/GenericSystem`; `left_wheel_joint`/`right_wheel_joint` command `velocity`, state `position` + `velocity` | Same plugin, joints, and command/state interfaces (split into one `<ros2_control>` component per actuator) | Interfaces exact; component grouping simplified |
-| Controllers | `joint_state_broadcaster` + `diffbot_base_controller` (`diff_drive_controller/DiffDriveController`), mock hardware | Generated `controllers.yaml` with `joint_state_broadcaster` and `diffbot_base_controller`; geometry, odometry frames, velocity/acceleration limits, and `use_stamped_vel` inferred from the `TwistStamped` edge | Matched (covariance diagonal arrays omitted) |
-| Topics / compute | Upstream launch wires `spawner` with `-r ~/cmd_vel:=/cmd_vel`; docs publish `TwistStamped` on `/cmd_vel` | `teleop` → `diffbot_base_controller` edge on `/cmd_vel` (`geometry_msgs/msg/TwistStamped`, reliable) and generated controller remapping `~/cmd_vel:=/cmd_vel` | Matched |
+| Controllers | `joint_state_broadcaster` + `diffbot_base_controller` (`diff_drive_controller/DiffDriveController`), mock hardware | Generated `controllers.yaml` with `joint_state_broadcaster` and `diffbot_base_controller`; geometry, odometry frames, velocity/acceleration limits, and nested `linear.x.*` / `angular.z.*` YAML mappings; `use_stamped_vel="true"` matches the `TwistStamped` edge | Matched (covariance diagonal arrays omitted) |
+| Topics / compute | Upstream launch wires `spawner` with `-r ~/cmd_vel:=/cmd_vel`; docs publish `TwistStamped` on `/cmd_vel` | `teleop` → `diffbot_base_controller` edge on `/cmd_vel` (`geometry_msgs/msg/TwistStamped`, reliable) and generated controller remapping `~/cmd_vel:=/cmd_vel`; dashed `kind="kinematic"` edges visualize the TF tree only | Matched |
 | Runtime smoke test | — | Generated launch started under ROS 2 Lyrical: `diffbot_base_controller` and `joint_state_broadcaster` both `active`; `/cmd_vel` advertised as `geometry_msgs/msg/TwistStamped` with 1 subscriber | Pass |
 
 ### Intentional simplifications

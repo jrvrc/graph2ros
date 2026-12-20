@@ -1,5 +1,5 @@
 digraph turtlebot3_waffle_pi {
-  graph [bgcolor="white", rankdir=LR, pad="0.2", nodesep="0.35", ranksep="0.45", fontname="Helvetica"];
+  graph [bgcolor="white", rankdir=LR, pad="0.2", nodesep="0.25", ranksep="0.28", fontname="Helvetica"];
   node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
   edge  [fontname="Helvetica", fontsize=10, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
 
@@ -206,6 +206,7 @@ digraph turtlebot3_waffle_pi {
       kind="ros_node",
       pkg="camera_ros",
       exec="camera_node",
+      frame="camera_rgb_optical_frame",
       camera="0",
       fillcolor="#ede9fe",
       color="#7c3aed"
@@ -221,8 +222,10 @@ digraph turtlebot3_waffle_pi {
     ];
   }
 
+  // Mapping mode: slam_toolbox only (it broadcasts map -> odom). For
+  // localization mode use map_server + amcl instead, never both together.
   subgraph cluster_nav {
-    label="SLAM + Nav2 wiring";
+    label="SLAM + Nav2 wiring\n(mapping mode)";
     style="rounded,dashed";
     color="#f9a8d4";
     fontcolor="#9d174d";
@@ -238,36 +241,33 @@ digraph turtlebot3_waffle_pi {
       color="#db2777"
     ];
 
-    amcl [
-      label="amcl\nnav2_amcl/amcl\n/map + /scan",
-      kind="ros_node",
-      pkg="nav2_amcl",
-      exec="amcl",
-      managed="true",
-      fillcolor="#fce7f3",
-      color="#db2777"
-    ];
-
     nav2_controller [
       label="nav2_controller\ncontroller_server\n/cmd_vel (TwistStamped)",
       kind="ros_node",
       pkg="nav2_controller",
       exec="controller_server",
+      enable_stamped_cmd_vel="true",
       managed="true",
       fillcolor="#fce7f3",
       color="#db2777"
     ];
   }
 
-  # Sensor / topic wiring
+  // Kinematic / TF tree (visual only; not DDS routing)
+  base_footprint -> base_link               [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> caster_back_left_link        [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> caster_back_right_link       [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> wheel_left_link              [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> wheel_right_link             [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> base_scan                    [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> imu_link                     [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> camera_link                  [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  camera_link -> camera_rgb_frame           [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  camera_rgb_frame -> camera_rgb_optical_frame [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  camera -> camera_rgb_optical_frame        [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+
+  // Sensor / topic wiring
   base_scan -> slam_toolbox [
-    label="scan",
-    port="scan",
-    topic="/scan",
-    msg_type="sensor_msgs/msg/LaserScan",
-    qos="sensor_data"
-  ];
-  base_scan -> amcl [
     label="scan",
     port="scan",
     topic="/scan",
@@ -302,13 +302,6 @@ digraph turtlebot3_waffle_pi {
     msg_type="nav_msgs/msg/Odometry",
     qos="reliable"
   ];
-  slam_toolbox -> amcl [
-    label="map",
-    port="map",
-    topic="/map",
-    msg_type="nav_msgs/msg/OccupancyGrid",
-    qos="transient_local"
-  ];
   slam_toolbox -> nav2_controller [
     label="map",
     port="map",
@@ -324,14 +317,15 @@ digraph turtlebot3_waffle_pi {
     qos="reliable"
   ];
   camera -> image_view [
-    label="image_raw",
-    port="/image",
+    label="image_raw → /image",
+    port="image_raw",
+    target_port="/image",
     topic="/camera/image_raw",
     msg_type="sensor_msgs/msg/Image",
     qos="sensor_data"
   ];
 
-  # Actuator wiring (Dynamixel wheels driven directly by turtlebot3_node)
+  // Actuator wiring (Dynamixel wheels driven directly by turtlebot3_node)
   turtlebot3_node -> wheel_left_link  [label="velocity", port="velocity"];
   turtlebot3_node -> wheel_right_link [label="velocity", port="velocity"];
 }

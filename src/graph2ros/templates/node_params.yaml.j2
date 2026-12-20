@@ -1,9 +1,7 @@
 {{ node_name | yaml_key }}:
   ros__parameters:
 {% if params %}
-{% for key, value in params.items() %}
-    {{ key | yaml_key }}: {{ value | yaml_value }}
-{% endfor %}
+{{ params | yaml_param_lines(4) }}
 {% else %}
     {}
 {% endif %}

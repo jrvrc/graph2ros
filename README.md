@@ -140,17 +140,20 @@ digraph diff_drive_bot {
   `rpy`, `axis`, `box`, `mass`, `pkg`, `exec`, `managed`, plus arbitrary
   node parameters / custom attributes.
 - URDF geometry supports `geometry="box"`, `"cylinder"`, `"sphere"`, and
-  `"none"` (empty TF frame link). `radius`, `length`/`width`, and `box`/`size`
-  size primitives; revolute/prismatic joints accept `lower`, `upper`,
-  `effort`, `velocity`, `damping`, and `friction` limits.
+  `"none"` (empty TF frame link). `radius`, `length`, and `box`/`size` size
+  primitives; use `length` for cylinder height (`width` is a Graphviz layout
+  attribute and triggers a validator warning). Revolute/prismatic joints accept
+  `lower`, `upper`, `effort`, `velocity`, `damping`, and `friction` limits.
 - Actuator `command_interfaces` / `state_interfaces` accept comma-separated
   lists (for example `position,velocity,effort`). Controllers are declared
   with `controller_type`; `controller_name` optionally overrides the generated
   controller name. `diff_drive_controller` infers wheels, wheel geometry, and
   `use_stamped_vel`; `joint_trajectory_controller` infers `joints` in kinematic
-  chain order and valid `command_interfaces` / `state_interfaces` from its
-  control edges (or accepts explicit `joints`, `command_interfaces`, and
-  `state_interfaces` overrides).
+  chain order, `command_interfaces: [position]`, and
+  `state_interfaces: [position, velocity]` from its control edges (or accepts
+  explicit `joints`, `command_interfaces`, and `state_interfaces` overrides).
+  Dotted controller parameters such as `linear.x.max_velocity` are emitted as
+  nested ROS 2 YAML mappings in `controllers.yaml` and `params/*.yaml`.
 - Unknown custom attributes are never dropped: they are preserved in
   `NodeIR.props` / `EdgeIR.props`. Non-structural node attributes also feed
   `NodeIR.params` for parameter YAML generation.
@@ -159,13 +162,19 @@ digraph diff_drive_bot {
   `kind="control"` hardware interfaces and do **not** require a DDS `msg_type`.
 - Topic edges resolve `msg_type`, `qos`, and `topic` from the source catalog
   port. Edge attributes override them directly, which is especially useful for
-  `ros_node` edges without declared default ports. When neither the catalog nor
-  an edge supplies a topic, the default is `/<port>` (or `/<label>`).
+  `ros_node` edges without declared default ports. `port` is a logical source
+  port name; subscriber-side remaps use `target_port="/image"` (or `remap`).
+  When neither the catalog nor an edge supplies a topic, the default is
+  `/<port>` (or `/<label>`).
+- `kind="kinematic"` edges are visual-only structural links for Graphviz (for
+  example `base_link -> shoulder_link [kind="kinematic", style="dashed"]`).
+  They are preserved in the Graph IR but excluded from DDS remappings,
+  `msg_type`/QoS validation, and `RewireTopic` reconcile actions.
 - `qos` names must reference entries in the merged `qos_profiles` table;
   validation checks publisher/subscriber compatibility (for example a
   best-effort publisher with a reliable edge override is rejected).
 - Spaces in attribute values are fine. Invalid DOT is reported with Graphviz's
-  stderr and a non-zero exit code.
+  stderr and a non-zero exit code. Use `//` comments in DOT examples.
 
 ### Device Catalog
 
@@ -186,6 +195,22 @@ individual fields (e.g. a topic template or QoS depth) or add new kinds.
 - unknown QoS profile names and incompatible publisher/subscriber QoS
 - mismatched `msg_type` values on topic edges
 - actuator control interface targets
+- TF authority conflicts: simultaneous `slam_toolbox` + `amcl` (`map -> odom`),
+  and `diff_drive_controller` with odometry TF enabled alongside a
+  `robot_localization` EKF (`odom -> base_link`)
+- `Twist` vs. `TwistStamped` message consistency against
+  `use_stamped_vel` / `enable_stamped_cmd_vel` on diff-drive, TurtleBot3, and
+  Nav2 controller nodes (warns when the flag is omitted, errors on contradiction)
+- invalid edge `port` values that look like remapped topic paths (leading `/`)
+- cylinder nodes using `width` without `length` (Graphviz layout attribute typo
+  warning)
+- wheel side vs. REP-103 `+Y`-is-left axis mismatch (warning; suppress
+  intentionally with `allow_rep103_mismatch="true"`)
+- scientific-notation spatial vectors (`xyz`, `rpy`, `axis`, `box`, URDF
+  dimensions) parse and validate cleanly
+
+Warnings do not fail validation by default. Pass `--strict` to `graph2ros
+validate` or `graph2ros build` to treat warnings as errors.
 
 ## Reconcile plans (`graph2ros diff`)
 

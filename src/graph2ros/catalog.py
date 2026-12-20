@@ -71,7 +71,11 @@ _STRUCTURAL_NODE_KEYS: frozenset[str] = frozenset(
 # Edge attributes consumed into typed IR fields.
 _STRUCTURAL_EDGE_KEYS: frozenset[str] = frozenset(
     {
+        "kind",
         "port",
+        "source_port",
+        "target_port",
+        "remap",
         "label",
         "topic",
         "msg_type",
@@ -79,6 +83,10 @@ _STRUCTURAL_EDGE_KEYS: frozenset[str] = frozenset(
         "interface",
     }
 )
+
+# Node attributes that control validation/generation behavior but are not ROS
+# parameters (they are still preserved in NodeIR.props).
+_NON_PARAM_NODE_KEYS: frozenset[str] = frozenset({"allow_rep103_mismatch"})
 
 # Keys not copied into NodeIR.props because they are already represented by
 # dedicated IR fields (or are Graphviz layout noise).
@@ -538,11 +546,19 @@ def _resolve_node(node: RawNode, catalog: DeviceCatalog) -> NodeIR:
         size_value = parse_spatial_value(urdf_src["default_box"], default=(0.1, 0.1, 0.1))
 
     radius_value = attrs_or_urdf("radius", "radius", None)
+    explicit_width = node.explicit_width
+    if explicit_width is None and "width" in attrs:
+        explicit_width = str(attrs["width"])
     length_value = None
     if "length" in attrs:
         length_value = attrs["length"]
-    elif "width" in attrs and urdf_src.get("geometry") == "cylinder":
-        length_value = attrs["width"]
+    elif explicit_width is not None and (
+        str(geometry).lower() == "cylinder"
+        or str(urdf_src.get("geometry", "")).lower() == "cylinder"
+    ):
+        # Backwards-compatible geometry alias, flagged by the validator because
+        # Graphviz reserves ``width`` as a node-layout attribute.
+        length_value = explicit_width
     elif "length" in urdf_src:
         length_value = urdf_src["length"]
 
@@ -577,6 +593,10 @@ def _resolve_node(node: RawNode, catalog: DeviceCatalog) -> NodeIR:
             "friction",
         }
     }
+    if explicit_width is not None:
+        urdf_extra["width_attr"] = explicit_width
+    if "length" in attrs:
+        urdf_extra["length_attr"] = str(attrs["length"])
     urdf_spec: URDFSpec | None = None
     if urdf_src or any(
         key in attrs for key in ("joint_type", "box", "mass", "geometry", "radius", "size")
@@ -634,13 +654,19 @@ def _resolve_node(node: RawNode, catalog: DeviceCatalog) -> NodeIR:
                 value, name=node.name, frame=frame_id or node.name, kind=kind
             )
     for key, value in attrs.items():
-        if key in _STRUCTURAL_NODE_KEYS or key in PRESENTATION_KEYS:
+        if (
+            key in _STRUCTURAL_NODE_KEYS
+            or key in PRESENTATION_KEYS
+            or key in _NON_PARAM_NODE_KEYS
+        ):
             continue
         params[key] = _coerce_param_scalar(value)
 
     props = {
         key: value for key, value in attrs.items() if key not in _NON_PROP_NODE_KEYS
     }
+    if explicit_width is not None and "width" not in props:
+        props["width"] = explicit_width
     if ros2_control is None:
         # Control-interface attributes on non-actuator nodes (such as
         # joint_trajectory_controller parameter overrides) remain parameters
@@ -701,13 +727,39 @@ def _resolve_edge(
     port_raw = attrs.get("port")
     port = str(port_raw) if port_raw is not None else None
     label = str(attrs["label"]) if "label" in attrs else None
+    props = {key: value for key, value in attrs.items() if key not in _NON_PROP_EDGE_KEYS}
+
+    raw_kind = str(attrs.get("kind", "topic")).strip().lower()
+    if raw_kind == "kinematic":
+        # Visual-only structural edge: preserves Graphviz layout of the real
+        # kinematic chain without participating in DDS/control routing.
+        return EdgeIR(
+            source=source_name,
+            target=target_name,
+            port=None,
+            source_port=None,
+            target_port=None,
+            label=label,
+            kind="kinematic",
+            msg_type=None,
+            qos=None,
+            qos_profile=None,
+            topic=None,
+            interface=None,
+            props=props,
+        )
+
+    source_port_override = (
+        str(attrs["source_port"]) if attrs.get("source_port") is not None else None
+    )
+    target_port_raw = attrs.get("target_port", attrs.get("remap"))
+    target_port_override = str(target_port_raw) if target_port_raw is not None else None
+    target_lookup_name = target_port_override if target_port_override is not None else port
 
     target_port_decl: PortIR | None = None
-    if target_node is not None and port is not None:
-        target_port_decl = target_node.get_port(port, "input")
+    if target_node is not None and target_lookup_name is not None:
+        target_port_decl = target_node.get_port(target_lookup_name, "input")
     is_control = target_port_decl is not None and target_port_decl.kind == "control"
-
-    props = {key: value for key, value in attrs.items() if key not in _NON_PROP_EDGE_KEYS}
 
     if is_control:
         interface = attrs.get("interface")
@@ -717,36 +769,45 @@ def _resolve_edge(
             source=source_name,
             target=target_name,
             port=port,
-            source_port=None,
-            target_port=port,
+            source_port=source_port_override,
+            target_port=target_port_override or port,
             label=label,
             kind="control",
             msg_type=None,
             qos=None,
             qos_profile=None,
             topic=None,
-            interface=str(interface) if interface is not None else port,
+            interface=str(interface) if interface is not None else (target_port_override or port),
             props=props,
         )
 
+    source_lookup_name = source_port_override if source_port_override is not None else port
     source_port_decl: PortIR | None = None
-    if source_node is not None and port is not None:
-        source_port_decl = source_node.get_port(port, "output")
-    if source_port_decl is None and source_node is not None and port is None:
+    if source_node is not None and source_lookup_name is not None:
+        source_port_decl = source_node.get_port(source_lookup_name, "output")
+    if source_port_decl is None and source_node is not None and source_lookup_name is None:
         outputs = source_node.output_ports
         if len(outputs) == 1:
             source_port_decl = outputs[0]
 
     target_input_decl: PortIR | None = None
-    if target_node is not None and port is not None:
-        target_input_decl = target_node.get_port(port, "input")
-    if target_input_decl is None and target_node is not None and port is None:
+    if target_node is not None and target_lookup_name is not None:
+        target_input_decl = target_node.get_port(target_lookup_name, "input")
+    if target_input_decl is None and target_node is not None and target_lookup_name is None:
         inputs = target_node.input_ports
         if len(inputs) == 1:
             target_input_decl = inputs[0]
 
-    source_port_name = source_port_decl.name if source_port_decl is not None else port
-    target_port_name = target_input_decl.name if target_input_decl is not None else port
+    source_port_name = (
+        source_port_override
+        if source_port_override is not None
+        else (source_port_decl.name if source_port_decl is not None else port)
+    )
+    target_port_name = (
+        target_port_override
+        if target_port_override is not None
+        else (target_input_decl.name if target_input_decl is not None else port)
+    )
 
     msg_type = attrs.get("msg_type")
     if msg_type is None:

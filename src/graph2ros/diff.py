@@ -549,11 +549,13 @@ def diff_graphs(current: RobotGraphIR, desired: RobotGraphIR) -> ReconcilePlan:
                 )
 
     # --- Topic/control edge rewiring -------------------------------------
+    # Kinematic edges are visual-only structural links. They are preserved in
+    # the IR and Graphviz layout but never produce RewireTopic actions.
     current_edges: dict[tuple[Any, ...], EdgeIR] = {
-        _edge_key(edge): edge for edge in current.edges
+        _edge_key(edge): edge for edge in current.edges if edge.kind != "kinematic"
     }
     desired_edges: dict[tuple[Any, ...], EdgeIR] = {
-        _edge_key(edge): edge for edge in desired.edges
+        _edge_key(edge): edge for edge in desired.edges if edge.kind != "kinematic"
     }
 
     for key in sorted(set(current_edges) - set(desired_edges), key=lambda k: str(k)):

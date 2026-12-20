@@ -29,7 +29,7 @@ def test_builtin_catalog_loads_and_example_resolves() -> None:
     assert ir.name == "diff_drive_bot"
     assert [node.name for node in ir.nodes][0] == "base_link"
     assert len(ir.nodes) == 11
-    assert len(ir.edges) == 8
+    assert len(ir.edges) == 13
     assert set(ir.qos_profiles) == {"sensor_data", "reliable", "transient_local"}
     assert {cluster.name for cluster in ir.clusters} == {
         "cluster_body",

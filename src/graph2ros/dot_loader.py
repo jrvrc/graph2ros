@@ -65,6 +65,8 @@ class RawNode:
     gvid: int
     attrs: dict[str, Any] = field(default_factory=dict)
     group: str | None = None
+    explicit_width: str | None = None
+    explicit_height: str | None = None
 
     @property
     def attributes(self) -> dict[str, Any]:
@@ -174,29 +176,25 @@ def _strip_layout(attrs: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in attrs.items() if key not in LAYOUT_ONLY_KEYS}
 
 
-def run_dot_json(path: str | Path, *, dot_command: str = "dot") -> dict[str, Any]:
-    """Invoke ``dot -Tjson0 <path>`` and return the parsed raw JSON dict.
+# Graphviz JSON output overwrites user-set ``width``/``height`` attributes with
+# computed layout sizes, and the loader strips those layout values from the
+# normalized graph. To detect geometry typos such as a cylinder node using
+# ``width="0.03"`` we run a second ``dot -Tjson0`` pass with fixed-size dummy
+# defaults: nodes that did not set width/height inherit the sentinel, while
+# explicit user values survive verbatim.
+_LAYOUT_SENTINEL = "1000000"
+_EXPLICIT_WIDTH_KEY = "_explicit_width"
+_EXPLICIT_HEIGHT_KEY = "_explicit_height"
 
-    Raises:
-        DotSyntaxError: if ``dot`` exits non-zero (includes stderr).
-        DotLoaderError: if ``dot`` cannot be executed or emits invalid JSON.
-    """
-    source = Path(path)
-    if not source.is_file():
-        raise DotLoaderError(f"DOT file not found: {source}")
 
-    executable = shutil.which(dot_command) or (
-        str(Path(dot_command)) if Path(dot_command).is_file() else None
-    )
-    if executable is None:
-        raise DotLoaderError(
-            f"Graphviz CLI {dot_command!r} was not found. Install Graphviz "
-            "(e.g. `apt-get install graphviz`); it is an external system requirement."
-        )
-
+def _run_dot_command(
+    source: Path,
+    executable: str,
+    extra_args: list[str],
+) -> subprocess.CompletedProcess[str]:
     try:
         completed = subprocess.run(
-            [executable, "-Tjson0", str(source)],
+            [executable, *extra_args, str(source)],
             capture_output=True,
             text=True,
             check=False,
@@ -221,6 +219,94 @@ def run_dot_json(path: str | Path, *, dot_command: str = "dot") -> dict[str, Any
         raise DotLoaderError(f"Graphviz emitted invalid JSON for {source}: {exc}") from exc
     if not isinstance(payload, dict):
         raise DotLoaderError(f"Graphviz JSON output for {source} is not an object")
+    return completed
+
+
+def _json_payload(completed: subprocess.CompletedProcess[str], source: Path) -> dict[str, Any]:
+    try:
+        payload = json.loads(completed.stdout)
+    except json.JSONDecodeError as exc:
+        raise DotLoaderError(f"Graphviz emitted invalid JSON for {source}: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise DotLoaderError(f"Graphviz JSON output for {source} is not an object")
+    return payload
+
+
+def _is_sentinel(value: Any) -> bool:
+    try:
+        return abs(float(value) - float(_LAYOUT_SENTINEL)) < 1e-6
+    except (TypeError, ValueError):
+        return False
+
+
+def _annotate_explicit_sizes(
+    payload: dict[str, Any],
+    size_payload: dict[str, Any],
+) -> None:
+    """Copy explicit user width/height values into the normal JSON payload."""
+    explicit: dict[str, dict[str, Any]] = {}
+    for obj in size_payload.get("objects", []):
+        if not isinstance(obj, dict):
+            continue
+        name = obj.get("name")
+        if not isinstance(name, str):
+            continue
+        for key, marker in (
+            ("width", _EXPLICIT_WIDTH_KEY),
+            ("height", _EXPLICIT_HEIGHT_KEY),
+        ):
+            value = obj.get(key)
+            if value is not None and not _is_sentinel(value):
+                explicit.setdefault(name, {})[marker] = str(value)
+
+    for obj in payload.get("objects", []):
+        if not isinstance(obj, dict):
+            continue
+        markers = explicit.get(str(obj.get("name")))
+        if markers:
+            obj.update(markers)
+
+
+def run_dot_json(path: str | Path, *, dot_command: str = "dot") -> dict[str, Any]:
+    """Invoke ``dot -Tjson0 <path>`` and return the parsed raw JSON dict.
+
+    Raises:
+        DotSyntaxError: if ``dot`` exits non-zero (includes stderr).
+        DotLoaderError: if ``dot`` cannot be executed or emits invalid JSON.
+    """
+    source = Path(path)
+    if not source.is_file():
+        raise DotLoaderError(f"DOT file not found: {source}")
+
+    executable = shutil.which(dot_command) or (
+        str(Path(dot_command)) if Path(dot_command).is_file() else None
+    )
+    if executable is None:
+        raise DotLoaderError(
+            f"Graphviz CLI {dot_command!r} was not found. Install Graphviz "
+            "(e.g. `apt-get install graphviz`); it is an external system requirement."
+        )
+
+    completed = _run_dot_command(source, executable, ["-Tjson0"])
+    payload = _json_payload(completed, source)
+
+    try:
+        source_text = source.read_text(encoding="utf-8")
+    except OSError:  # pragma: no cover - source was readable for Graphviz
+        source_text = ""
+    if "width" in source_text or "height" in source_text:
+        size_completed = _run_dot_command(
+            source,
+            executable,
+            [
+                "-Tjson0",
+                "-Nfixedsize=true",
+                f"-Nwidth={_LAYOUT_SENTINEL}",
+                f"-Nheight={_LAYOUT_SENTINEL}",
+            ],
+        )
+        size_payload = _json_payload(size_completed, source)
+        _annotate_explicit_sizes(payload, size_payload)
     return payload
 
 
@@ -302,14 +388,28 @@ def raw_json_to_graph(payload: dict[str, Any]) -> RawDotGraph:
     nodes: list[RawNode] = []
     for gvid, obj in node_objects.items():
         attrs = _strip_layout(
-            {key: value for key, value in obj.items() if key not in ("name", "_gvid")}
+            {
+                key: value
+                for key, value in obj.items()
+                if key
+                not in (
+                    "name",
+                    "_gvid",
+                    _EXPLICIT_WIDTH_KEY,
+                    _EXPLICIT_HEIGHT_KEY,
+                )
+            }
         )
+        explicit_width = obj.get(_EXPLICIT_WIDTH_KEY)
+        explicit_height = obj.get(_EXPLICIT_HEIGHT_KEY)
         nodes.append(
             RawNode(
                 name=str(obj["name"]),
                 gvid=gvid,
                 attrs=attrs,
                 group=membership.get(gvid),
+                explicit_width=str(explicit_width) if explicit_width is not None else None,
+                explicit_height=str(explicit_height) if explicit_height is not None else None,
             )
         )
 

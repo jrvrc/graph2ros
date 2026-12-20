@@ -53,6 +53,8 @@ digraph diffdrive_robot {
     ];
   }
 
+  // Wheel Y signs mirror upstream diffbot URDF (opposite REP-103 +Y-left);
+  // allow_rep103_mismatch suppresses the validator warning intentionally.
   subgraph cluster_actuators {
     label="Drive wheels\n(ros2_control mock hardware)";
     style="rounded,dashed";
@@ -78,6 +80,7 @@ digraph diffdrive_robot {
       effort="100",
       velocity="1.0",
       damping="0.2",
+      allow_rep103_mismatch="true",
       fillcolor="#ffedd5",
       color="#ea580c"
     ];
@@ -99,6 +102,7 @@ digraph diffdrive_robot {
       effort="100",
       velocity="1.0",
       damping="0.2",
+      allow_rep103_mismatch="true",
       fillcolor="#ffedd5",
       color="#ea580c"
     ];
@@ -139,6 +143,7 @@ digraph diffdrive_robot {
       base_frame_id="base_link",
       open_loop="true",
       enable_odom_tf="true",
+      use_stamped_vel="true",
       cmd_vel_timeout="0.5",
       "linear.x.max_velocity"="1.0",
       "linear.x.min_velocity"="-1.0",
@@ -152,6 +157,13 @@ digraph diffdrive_robot {
     ];
   }
 
+  // Kinematic / TF tree (visual only; matches upstream diffbot URDF)
+  base_link -> left_wheel             [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> right_wheel            [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> caster_frontal_wheel   [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base_link -> caster_rear_wheel      [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+
+  // DDS + ros2_control wiring
   teleop -> diffbot_base_controller [
     label="cmd_vel\nTwistStamped",
     port="cmd_vel",
