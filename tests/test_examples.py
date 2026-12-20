@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
@@ -76,6 +77,12 @@ def test_example_validates_builds_and_diff_is_noop(example_dir: Path, tmp_path: 
     svg_text = svg_path.read_text(encoding="utf-8")
     assert "<svg" in svg_text
     assert len(svg_text) > 500
+    match = re.search(r'<svg width="([0-9.]+)pt" height="([0-9.]+)pt"', svg_text)
+    assert match is not None
+    width_pt, height_pt = float(match.group(1)), float(match.group(2))
+    # Guard against ROS parameter names such as width/height being interpreted
+    # by Graphviz as literal node dimensions (which produces huge empty SVGs).
+    assert width_pt < 5000 and height_pt < 5000
 
     desired = resolve_dot(dot_path, catalog)
     plan = diff_graphs(graph, desired)

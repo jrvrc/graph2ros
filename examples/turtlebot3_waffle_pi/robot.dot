@@ -121,7 +121,7 @@ digraph turtlebot3_waffle_pi {
       rpy="0,0,0",
       geometry="cylinder",
       radius="0.055",
-      width="0.0315",
+      length="0.0315",
       mass="0.114",
       pkg="hls_lfcd_lds_driver",
       exec="hlds_laser_publisher",
@@ -207,8 +207,6 @@ digraph turtlebot3_waffle_pi {
       pkg="camera_ros",
       exec="camera_node",
       camera="0",
-      width="640",
-      height="480",
       fillcolor="#ede9fe",
       color="#7c3aed"
     ];
