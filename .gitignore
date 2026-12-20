@@ -16,6 +16,7 @@ htmlcov/
 # Project outputs
 out/
 *.svg
+!docs/assets/*.svg
 *.egg
 *.whl
 
