@@ -54,8 +54,9 @@ mobile base instead.
   mock-hardware interfaces.
 - Controller covariance diagonal arrays are not included in the DOT example;
   core kinematics, odometry frames, limits, and stamped-twist selection are.
-- `teleop_twist_keyboard` exits without an interactive TTY in a headless smoke
-  test; this is expected and unrelated to generated artifacts.
+- `teleop_twist_keyboard` is marked `interactive="true"`; the generated launch
+  file skips it when stdin is not a TTY (pass `enable_interactive_nodes:=true`
+  to force it interactively) and logs the skip reason.
 
 ## Reproduce
 

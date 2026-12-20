@@ -286,6 +286,39 @@ def test_controller_changes_emit_switch_controller() -> None:
     assert unload.controller == "diff_drive_controller"
 
 
+def test_adding_structural_link_only_updates_tf_and_description() -> None:
+    current = example_ir()
+    desired = current.model_copy(deep=True)
+    desired.nodes.append(
+        NodeIR(
+            name="lidar_frame",
+            kind="link",
+            category="structural",
+            parent="base_link",
+            frame_id="lidar_frame",
+            joint_name="lidar_frame_joint",
+            xyz=(0.04, 0.0, 0.05),
+        )
+    )
+    plan = diff_graphs(current, desired)
+    assert action_types(plan) == ["UpdateTF", "UpdateRobotDescription"]
+    tf = plan.actions[0]
+    assert isinstance(tf, UpdateTF)
+    assert tf.node == "lidar_frame"
+    assert tf.operation == "add"
+    description = plan.actions[1]
+    assert isinstance(description, UpdateRobotDescription)
+    assert description.changed_nodes == ["lidar_frame"]
+
+
+def test_structural_link_custom_attrs_do_not_emit_runtime_actions() -> None:
+    current = example_ir()
+    desired = current.model_copy(deep=True)
+    desired.node_map["base_link"].params["note"] = "chassis"
+    plan = diff_graphs(current, desired)
+    assert plan.is_empty
+
+
 def test_plan_json_roundtrip_and_determinism() -> None:
     current = example_ir()
     desired = current.model_copy(deep=True)

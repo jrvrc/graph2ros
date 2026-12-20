@@ -672,6 +672,7 @@ def _launch_context(graph: RobotGraphIR) -> dict[str, Any]:
                 "params_file": params_file,
                 "remappings": _node_remappings(graph, node),
                 "managed": node.managed,
+                "interactive": node.interactive,
             }
         )
     return {
@@ -679,6 +680,7 @@ def _launch_context(graph: RobotGraphIR) -> dict[str, Any]:
         "nodes": nodes,
         "spawners": controller_ctx["spawners"],
         "has_control": controller_ctx["has_control"],
+        "has_interactive_nodes": any(node["interactive"] for node in nodes),
     }
 
 

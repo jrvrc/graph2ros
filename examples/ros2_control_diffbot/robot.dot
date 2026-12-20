@@ -121,6 +121,7 @@ digraph diffdrive_robot {
       kind="ros_node",
       pkg="teleop_twist_keyboard",
       exec="teleop_twist_keyboard",
+      interactive="true",
       fillcolor="#ede9fe",
       color="#7c3aed"
     ];

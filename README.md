@@ -172,7 +172,7 @@ digraph diff_drive_bot {
   }
 
   subgraph cluster_compute {
-    teleop [kind="ros_node", pkg="teleop_twist_keyboard", exec="teleop_twist_keyboard"];
+    teleop [kind="ros_node", pkg="teleop_twist_keyboard", exec="teleop_twist_keyboard", interactive="true"];
     diff_drive_ctrl [
       kind="ros_node",
       pkg="controller_manager",
@@ -294,8 +294,10 @@ The runtime package `graph2ros.ros` never imports `rclpy` at module import time.
 It provides:
 
 - `Executor` protocol and dry-run `LoggingExecutor`
-- `ComponentContainerExecutor` (`composition_interfaces` LoadNode/UnloadNode)
-- `ControllerManagerExecutor` (`controller_manager_msgs`)
+- `ComponentContainerExecutor` (`composition_interfaces` LoadNode/UnloadNode;
+  defaults to the standard `/ComponentManager` container node name)
+- `ControllerManagerExecutor` (`controller_manager_msgs`; loads, configures, and
+  activates controllers, and applies changed parameters live before reactivating)
 - `ManagedNodeExecutor` (lifecycle transitions + sugarcoat-compatible
   `<node>/change_topic` ReplaceTopic and `<node>/update_config_parameter`
   ChangeParameter services)
@@ -312,8 +314,14 @@ python -m graph2ros.ros.reconciler path/to/robot_manifest.json --dry-run
 ```
 
 The watcher reloads only when file content changes, computes a minimal
-`ReconcilePlan`, dispatches each action to the first supporting executor, and
-logs failures loudly without silently swallowing service errors.
+`ReconcilePlan`, runs service calls off the ROS executor callback thread so
+`rclpy` does not report "Executor is already spinning", dispatches each action
+to the first supporting executor, and logs failures loudly without silently
+swallowing service errors.
+
+Interactive DOT nodes (`interactive="true"`, such as
+`teleop_twist_keyboard`) are launched only when stdin is a TTY. Pass
+`enable_interactive_nodes:=true` to force them in headless launches.
 
 ## Development
 

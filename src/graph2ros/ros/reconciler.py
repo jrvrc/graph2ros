@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import logging
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -247,6 +248,10 @@ def create_reconciler_node(
     class ReconcilerNode(Node):  # type: ignore[misc]
         def __init__(self) -> None:
             super().__init__(node_name)
+            # Service calls run on a worker thread while rclpy spins this node
+            # on the main thread. Executors use event-based future waits in
+            # that mode instead of nested rclpy.spin_until_future_complete().
+            self._graph2ros_worker_thread = True
             if selected_executors is not None:
                 runtime_executors: list[Executor] = list(selected_executors)
             elif dry_run:
@@ -264,9 +269,26 @@ def create_reconciler_node(
                 logger=self.get_logger(),
             )
             self.reconciler.initialize()
+            self._poll_lock = threading.Lock()
+            self._poll_thread: threading.Thread | None = None
             self.timer = self.create_timer(poll_interval, self._poll)
 
         def _poll(self) -> None:
+            # Never block the ROS executor callback on synchronous service
+            # calls; run each poll in a daemon worker thread and ignore timer
+            # ticks while a poll is still in flight.
+            with self._poll_lock:
+                if self._poll_thread is not None and self._poll_thread.is_alive():
+                    return
+                worker = threading.Thread(
+                    target=self._poll_worker,
+                    name="graph2ros-reconciler-poll",
+                    daemon=True,
+                )
+                self._poll_thread = worker
+                worker.start()
+
+        def _poll_worker(self) -> None:
             try:
                 self.reconciler.poll()
             except Exception as exc:

@@ -48,6 +48,7 @@ _STRUCTURAL_NODE_KEYS: frozenset[str] = frozenset(
         "exec",
         "executable",
         "managed",
+        "interactive",
         "joint_type",
         "joint_name",
         "joint",
@@ -107,6 +108,7 @@ _NON_PROP_NODE_KEYS: frozenset[str] = frozenset(
         "exec",
         "executable",
         "managed",
+        "interactive",
         "joint_type",
         "joint_name",
         "joint",
@@ -645,6 +647,7 @@ def _resolve_node(node: RawNode, catalog: DeviceCatalog) -> NodeIR:
     pkg_value = attrs.get("pkg", kind_spec.get("driver_pkg"))
     exec_value = attrs.get("exec", attrs.get("executable", kind_spec.get("driver_exec")))
     managed = _parse_bool(attrs.get("managed"), default=False)
+    interactive = _parse_bool(attrs.get("interactive"), default=False)
 
     params: dict[str, Any] = {}
     default_params = kind_spec.get("default_params", {})
@@ -694,6 +697,7 @@ def _resolve_node(node: RawNode, catalog: DeviceCatalog) -> NodeIR:
         pkg=str(pkg_value) if pkg_value is not None else None,
         executable=str(exec_value) if exec_value is not None else None,
         managed=managed,
+        interactive=interactive,
         params=params,
         ports=[],
         urdf=urdf_spec,

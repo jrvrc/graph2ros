@@ -103,6 +103,7 @@ class NodeIR(BaseModel):
     pkg: str | None = None
     executable: str | None = None
     managed: bool = False
+    interactive: bool = False
     params: dict[str, Any] = Field(default_factory=dict)
     ports: list[PortIR] = Field(default_factory=list)
     urdf: URDFSpec | None = None

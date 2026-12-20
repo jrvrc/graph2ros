@@ -45,7 +45,7 @@ Check `src/graph2ros/builtin_catalog.yaml` for exact current definitions; standa
 - `camera_rgb` — RGB camera (`outputs.image_raw`: `Image`, `outputs.camera_info`: `CameraInfo`, `sensor_data`).
 - `imu` — IMU sensor (`outputs.imu`: `Imu`, `sensor_data`).
 - `motor` — `ros2_control` actuator (`inputs.velocity`, `command_interfaces: [velocity]`, `state_interfaces: [position, velocity]`).
-- `ros_node` — software node or controller spawner (`pkg`, `exec`, `managed`, controller params).
+- `ros_node` — software node or controller spawner (`pkg`, `exec`, `managed`, `interactive`, controller params).
 
 When a robot needs non-default joint/hardware semantics (e.g., revolute arm joints with `command_interfaces: [position]` or direct-driver wheels not managed by `ros2_control`), create a minimal robot-local `catalog.yaml` next to `robot.dot` instead of distorting built-in kinds.
 
@@ -102,6 +102,7 @@ Verify every single one of these before finishing:
   - Odometry, velocity commands (`/odom`, `/cmd_vel`): `reliable`.
 - **Single-responsibility `ros_node`s:**
   - Mark software nodes suitable for live rewiring/parameter updates with `managed="true"` when appropriate.
+  - Mark terminal-driven nodes such as `teleop_twist_keyboard` with `interactive="true"` so generated launch files skip them in headless runs unless `enable_interactive_nodes:=true` is passed.
 
 ---
 

@@ -218,6 +218,17 @@ class ReconcilePlan(BaseModel):
 _MISSING = object()
 
 
+def _is_runtime_node(node: NodeIR) -> bool:
+    """Whether a node represents a runnable/managed ROS 2 process."""
+    return (
+        node.pkg is not None
+        or node.executable is not None
+        or node.kind == "ros_node"
+        or node.category == "node"
+        or node.managed
+    )
+
+
 def _controller_type(node: NodeIR) -> str | None:
     raw = node.params.get("controller_type", node.props.get("controller_type"))
     if raw is None:
@@ -451,15 +462,19 @@ def diff_graphs(current: RobotGraphIR, desired: RobotGraphIR) -> ReconcilePlan:
                 )
 
     # --- Node lifecycle ---------------------------------------------------
+    # Only runtime ROS 2 nodes participate in node load/unload/restart/param
+    # actions. Pure structural links and actuators without a driver package
+    # are represented in the URDF/TF tree and handled by UpdateTF /
+    # UpdateRobotDescription instead.
     normal_current = {
         name: node
         for name, node in current_nodes.items()
-        if name not in current_controller_nodes
+        if name not in current_controller_nodes and _is_runtime_node(node)
     }
     normal_desired = {
         name: node
         for name, node in desired_nodes.items()
-        if name not in desired_controller_nodes
+        if name not in desired_controller_nodes and _is_runtime_node(node)
     }
 
     for name in sorted(set(normal_current) - set(normal_desired)):

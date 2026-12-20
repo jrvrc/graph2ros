@@ -11,6 +11,7 @@ import importlib
 import json
 import logging
 import math
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol, cast, runtime_checkable
@@ -90,6 +91,9 @@ def _action_target(action: Action) -> str | None:
     if isinstance(action, UpdateRobotDescription):
         return action.robot_name
     return None
+
+
+_MISSING = object()
 
 
 def _set_request_field(request: Any, names: Sequence[str], value: Any) -> bool:
@@ -213,10 +217,23 @@ class LoggingExecutor:
 class _RosExecutorBase:
     """Shared lazy ROS 2 service-call plumbing."""
 
-    def __init__(self, node: Any, *, timeout: float = 5.0) -> None:
+    def __init__(
+        self,
+        node: Any,
+        *,
+        timeout: float = 5.0,
+        external_spin: bool = False,
+    ) -> None:
         self.node = node
         self.timeout = timeout
+        self.external_spin = external_spin
         self._clients: dict[str, Any] = {}
+
+    def _uses_external_spin(self) -> bool:
+        """Whether a separate thread is spinning ``self.node``'s executor."""
+        return self.external_spin or bool(
+            getattr(self.node, "_graph2ros_worker_thread", False)
+        )
 
     def _call_service(
         self,
@@ -226,7 +243,6 @@ class _RosExecutorBase:
         *,
         timeout: float | None = None,
     ) -> Any:
-        rclpy = import_ros("rclpy", context=f"service call {service_name}")
         call_timeout = self.timeout if timeout is None else timeout
         client = self._clients.get(service_name)
         if client is None:
@@ -237,7 +253,23 @@ class _RosExecutorBase:
                 f"Service '{service_name}' not available after {call_timeout}s"
             )
         future = client.call_async(request)
-        rclpy.spin_until_future_complete(self.node, future, timeout_sec=call_timeout)
+        if self._uses_external_spin():
+            # Service calls made from a worker thread must not call
+            # rclpy.spin_until_future_complete: the node's executor is already
+            # spinning on the main thread, which raises
+            # "Executor is already spinning". Wait for the future to be
+            # completed by that executor instead.
+            done = threading.Event()
+            future.add_done_callback(lambda _future: done.set())
+            if not done.wait(call_timeout):
+                raise ReconcileError(
+                    f"Service call '{service_name}' timed out after {call_timeout}s"
+                )
+        else:
+            rclpy = import_ros("rclpy", context=f"service call {service_name}")
+            rclpy.spin_until_future_complete(
+                self.node, future, timeout_sec=call_timeout
+            )
         if not future.done():
             raise ReconcileError(f"Service call '{service_name}' timed out after {call_timeout}s")
         exception = future.exception()
@@ -258,11 +290,15 @@ class ComponentContainerExecutor(_RosExecutorBase):
         self,
         node: Any,
         *,
-        container_name: str = "/component_container",
+        container_name: str = "/ComponentManager",
         timeout: float = 5.0,
+        external_spin: bool = False,
     ) -> None:
-        super().__init__(node, timeout=timeout)
-        self.container_name = container_name.rstrip("/") or "/component_container"
+        super().__init__(node, timeout=timeout, external_spin=external_spin)
+        # ``ros2 run rclcpp_components component_container`` names its node
+        # ``/ComponentManager`` by default. Override for containers launched
+        # with a custom node name.
+        self.container_name = container_name.rstrip("/") or "/ComponentManager"
         self._unique_ids: dict[str, int] = {}
 
     def _container_service(self, service: str) -> str:
@@ -334,8 +370,11 @@ class ControllerManagerExecutor(_RosExecutorBase):
         timeout: float = 5.0,
         activate_after_load: bool = True,
         deactivate_before_unload: bool = True,
+        reactivate_on_update: bool = True,
+        external_spin: bool = False,
     ) -> None:
-        super().__init__(node, timeout=timeout)
+        super().__init__(node, timeout=timeout, external_spin=external_spin)
+        self.reactivate_on_update = reactivate_on_update
         self.controller_manager = controller_manager.rstrip("/") or "/controller_manager"
         self.activate_after_load = activate_after_load
         self.deactivate_before_unload = deactivate_before_unload
@@ -378,8 +417,19 @@ class ControllerManagerExecutor(_RosExecutorBase):
         response = self._call_service(service_name, srv_type, request)
         _ensure_response_ok(response, f"LoadController '{action.controller}'")
         if self.activate_after_load:
+            self._configure_controller(action.controller)
             self._switch_controller(activate=[action.controller], deactivate=[])
         return f"loaded controller '{action.controller}'"
+
+    def _configure_controller(self, controller: str) -> None:
+        srv_type = _import_srv(
+            "controller_manager_msgs.srv", "ConfigureController"
+        )
+        request = srv_type.Request()
+        request.name = controller
+        service_name = self._manager_service("configure_controller")
+        response = self._call_service(service_name, srv_type, request)
+        _ensure_response_ok(response, f"ConfigureController '{controller}'")
 
     def _unload_controller(self, action: SwitchController) -> str:
         if self.deactivate_before_unload:
@@ -393,9 +443,58 @@ class ControllerManagerExecutor(_RosExecutorBase):
         return f"unloaded controller '{action.controller}'"
 
     def _update_controller(self, action: SwitchController) -> str:
-        self._switch_controller(activate=[], deactivate=[action.controller])
-        self._switch_controller(activate=[action.controller], deactivate=[])
-        return f"reconfigured controller '{action.controller}'"
+        changed = {
+            key: value
+            for key, value in action.params.items()
+            if action.previous.get(key, _MISSING) != value
+        }
+        detail_parts: list[str] = []
+        if changed:
+            self._set_controller_parameters(action.controller, changed)
+            detail_parts.append(
+                "updated parameters: " + ", ".join(sorted(changed))
+            )
+        removed = sorted(set(action.previous) - set(action.params))
+        if removed:
+            detail_parts.append(
+                "removed parameters not live-deletable: " + ", ".join(removed)
+            )
+        if self.reactivate_on_update:
+            self._switch_controller(activate=[], deactivate=[action.controller])
+            self._switch_controller(activate=[action.controller], deactivate=[])
+            detail_parts.append("reactivated controller")
+        if not detail_parts:
+            return f"no changes for controller '{action.controller}'"
+        return f"reconfigured controller '{action.controller}': " + "; ".join(
+            detail_parts
+        )
+
+    def _set_controller_parameters(
+        self, controller: str, params: dict[str, Any]
+    ) -> None:
+        srv_type = _import_srv("rcl_interfaces.srv", "SetParameters")
+        request = srv_type.Request()
+        ordered = {key: params[key] for key in sorted(params)}
+        request.parameters = _make_ros_parameters(ordered)
+        service_name = f"/{controller.strip('/')}/set_parameters"
+        response = self._call_service(service_name, srv_type, request)
+        results = getattr(response, "results", None)
+        if isinstance(results, list):
+            for (key, _value), result in zip(ordered.items(), results, strict=False):
+                if hasattr(result, "successful") and not bool(result.successful):
+                    reason = getattr(result, "reason", "")
+                    raise ReconcileError(
+                        f"Setting parameter '{key}' on controller '{controller}' failed"
+                        + (f": {reason}" if reason else "")
+                    )
+        elif hasattr(response, "success"):
+            _ensure_response_ok(
+                response, f"Setting parameters on controller '{controller}'"
+            )
+        else:
+            raise ReconcileError(
+                f"Setting parameters on controller '{controller}' returned no results"
+            )
 
     def _switch_controller(
         self, *, activate: list[str], deactivate: list[str]
@@ -404,7 +503,12 @@ class ControllerManagerExecutor(_RosExecutorBase):
         request = srv_type.Request()
         request.activate_controllers = activate
         request.deactivate_controllers = deactivate
-        _set_request_field(request, ("strictness",), True)
+        strictness_cls = getattr(srv_type, "Request", object)
+        _set_request_field(
+            request,
+            ("strictness",),
+            int(getattr(strictness_cls, "STRICT", 2)),
+        )
         _set_request_field(request, ("activate_asap",), True)
         service_name = self._manager_service("switch_controller")
         response = self._call_service(service_name, srv_type, request)
@@ -433,8 +537,9 @@ class ManagedNodeExecutor(_RosExecutorBase):
         timeout: float = 5.0,
         sugarcoat_srv_module: str = "automatika_ros_sugar.srv",
         keep_alive: bool = True,
+        external_spin: bool = False,
     ) -> None:
-        super().__init__(node, timeout=timeout)
+        super().__init__(node, timeout=timeout, external_spin=external_spin)
         self.node_name = node_name
         self.managed_nodes = set(managed_nodes) if managed_nodes is not None else None
         self.sugarcoat_srv_module = sugarcoat_srv_module
@@ -576,8 +681,9 @@ class TFAndDescriptionExecutor(_RosExecutorBase):
         timeout: float = 5.0,
         robot_description: str | None = None,
         graph: RobotGraphIR | None = None,
+        external_spin: bool = False,
     ) -> None:
-        super().__init__(node, timeout=timeout)
+        super().__init__(node, timeout=timeout, external_spin=external_spin)
         self.robot_state_publisher_node = (
             robot_state_publisher_node.rstrip("/") or "/robot_state_publisher"
         )

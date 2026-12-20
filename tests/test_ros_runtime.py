@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import concurrent.futures
 import logging
 import subprocess
 import sys
+import threading
+import time
 import types
 from pathlib import Path
 from typing import Any
@@ -272,6 +275,10 @@ def test_component_container_executor_load_and_unload(
         raise AssertionError(f"unexpected service {module_name}.{service_name}")
 
     monkeypatch.setattr(executors_module, "_import_srv", fake_import)
+    assert (
+        ComponentContainerExecutor(node=object())._container_service("load_node")
+        == "/ComponentManager/_container/load_node"
+    )
     executor = ComponentContainerExecutor(node=object(), container_name="/component_container")
 
     def fake_call(service: str, srv_type: Any, request: Any) -> Any:
@@ -314,7 +321,9 @@ def test_controller_manager_executor_operations(monkeypatch: pytest.MonkeyPatch)
     calls: list[tuple[str, Any]] = []
 
     class FakeRequest:
-        pass
+        strictness = 0
+        activate_asap = False
+        timeout = types.SimpleNamespace(sec=0, nanosec=0)
 
     class FakeSrv:
         Request = FakeRequest
@@ -334,10 +343,13 @@ def test_controller_manager_executor_operations(monkeypatch: pytest.MonkeyPatch)
     assert executor.apply(load).success
     assert [service for service, _ in calls] == [
         "/controller_manager/load_controller",
+        "/controller_manager/configure_controller",
         "/controller_manager/switch_controller",
     ]
     assert calls[0][1].name == "diff_drive_controller"
-    assert calls[1][1].activate_controllers == ["diff_drive_controller"]
+    assert calls[1][1].name == "diff_drive_controller"
+    assert calls[2][1].activate_controllers == ["diff_drive_controller"]
+    assert calls[2][1].strictness == 2
 
     calls.clear()
     unload = SwitchController(controller="diff_drive_controller", operation="unload")
@@ -355,6 +367,52 @@ def test_controller_manager_executor_operations(monkeypatch: pytest.MonkeyPatch)
         "/controller_manager/switch_controller",
         "/controller_manager/switch_controller",
     ]
+    assert calls[0][1].strictness == 2
+
+    # Parameter changes are applied to the live controller node before the
+    # controller is reactivated; unchanged parameters are not re-sent.
+    calls.clear()
+
+    def fake_call_with_results(service: str, srv_type: Any, request: Any) -> Any:
+        calls.append((service, request))
+        if service.endswith("/set_parameters"):
+            return types.SimpleNamespace(
+                results=[types.SimpleNamespace(successful=True, reason="")]
+            )
+        return types.SimpleNamespace(ok=True)
+
+    monkeypatch.setattr(executor, "_call_service", fake_call_with_results)
+    update_params = SwitchController(
+        controller="diff_drive_controller",
+        operation="update",
+        params={"linear.x.max_velocity": 0.5, "wheel_radius": 0.015},
+        previous={"linear.x.max_velocity": 1.0, "wheel_radius": 0.015},
+    )
+    result = executor.apply(update_params)
+    assert result.success
+    assert "linear.x.max_velocity" in result.detail
+    assert [service for service, _ in calls] == [
+        "/diff_drive_controller/set_parameters",
+        "/controller_manager/switch_controller",
+        "/controller_manager/switch_controller",
+    ]
+    sent = calls[0][1].parameters
+    assert [param.name for param in sent] == ["linear.x.max_velocity"]
+    assert sent[0].value.type == 3
+    assert sent[0].value.double_value == 0.5
+
+    # An unsuccessful SetParameters result is surfaced loudly.
+    monkeypatch.setattr(
+        executor,
+        "_call_service",
+        lambda service, srv_type, request: types.SimpleNamespace(
+            results=[
+                types.SimpleNamespace(successful=False, reason="read-only")
+            ]
+        ),
+    )
+    with pytest.raises(ReconcileError, match="read-only"):
+        executor.apply(update_params)
 
     # Failure response raises.
     monkeypatch.setattr(
@@ -364,6 +422,48 @@ def test_controller_manager_executor_operations(monkeypatch: pytest.MonkeyPatch)
     )
     with pytest.raises(ReconcileError):
         executor.apply(SwitchController(controller="c", operation="load"))
+
+
+def test_call_service_waits_for_external_spin_without_nested_spin() -> None:
+    class FakeClient:
+        def __init__(self) -> None:
+            self.future: concurrent.futures.Future[Any] = concurrent.futures.Future()
+
+        def wait_for_service(self, timeout_sec: float | None = None) -> bool:
+            return True
+
+        def call_async(self, request: Any) -> concurrent.futures.Future[Any]:
+            return self.future
+
+    class FakeNode:
+        _graph2ros_worker_thread = True
+
+        def __init__(self) -> None:
+            self.client = FakeClient()
+            self.created: list[tuple[Any, str]] = []
+
+        def create_client(self, srv_type: Any, service_name: str) -> FakeClient:
+            self.created.append((srv_type, service_name))
+            return self.client
+
+    node = FakeNode()
+    executor = ControllerManagerExecutor(node, timeout=0.5)
+    response = types.SimpleNamespace(ok=True)
+
+    def complete() -> None:
+        time.sleep(0.02)
+        node.client.future.set_result(response)
+
+    thread = threading.Thread(target=complete)
+    thread.start()
+    assert executor._call_service("/svc", object, object()) is response
+    thread.join()
+
+    # A missing response times out cleanly instead of hanging the worker.
+    executor_timeout = ControllerManagerExecutor(node, timeout=0.05)
+    node.client = FakeClient()
+    with pytest.raises(ReconcileError, match="timed out"):
+        executor_timeout._call_service("/svc", object, object())
 
 
 def test_managed_node_executor_sugarcoat_and_lifecycle(
@@ -608,15 +708,29 @@ def test_create_reconciler_node_with_fake_rclpy(
     assert node.timers[0][0] == 0.5
     assert node.reconciler.current.name == "diff_drive_bot"
 
+    def wait_until(predicate: Any, timeout: float = 2.0) -> None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if predicate():
+                return
+            time.sleep(0.01)
+        raise AssertionError("condition not reached before timeout")
+
     dot.write_text(EXAMPLE.read_text().replace('rate="10"', 'rate="40"'), encoding="utf-8")
     callback = node.timers[0][1]
     callback()
-    assert node.reconciler.current.node_map["lidar_front"].params["rate"] == 40
+    wait_until(
+        lambda: node.reconciler.current.node_map["lidar_front"].params["rate"] == 40
+    )
+    assert node._poll_thread is not None
+    node._poll_thread.join(timeout=1.0)
 
     # Poll errors are logged by the ROS node timer instead of escaping it.
     dot.write_text('digraph broken { a [kind="link"; }', encoding="utf-8")
     callback()
-    assert any("reconcile poll failed" in message for message in logger.errors)
+    wait_until(
+        lambda: any("reconcile poll failed" in message for message in logger.errors)
+    )
 
 
 def test_tf_executor_tf_remove_and_robot_description_failure(

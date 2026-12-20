@@ -196,6 +196,14 @@ def test_launch_file_is_valid_python_with_remappings(tmp_path: Path) -> None:
     assert "-r ~/odom:=/odom" in text
     # The spawner manifest node is replaced by explicit controller spawner actions.
     assert "executable='spawner'" not in text
+    # Interactive teleop nodes are gated on a TTY unless explicitly forced.
+    assert graph.node_map["teleop"].interactive is True
+    assert "enable_interactive_nodes" in text
+    assert "sys.stdin.isatty()" in text
+    assert 'condition=IfCondition(LaunchConfiguration("enable_interactive_nodes"))' in text
+    assert "condition=IfCondition" in text
+    teleop_yaml = yaml.safe_load((tmp_path / "params" / "teleop.yaml").read_text())
+    assert teleop_yaml["teleop"]["ros__parameters"] == {}
 
 
 def test_generation_is_deterministic(tmp_path: Path) -> None:
