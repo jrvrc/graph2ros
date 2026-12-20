@@ -8,6 +8,9 @@ artifacts, and computes/applies **live reconcile plans** between two snapshots.
   YAMLs, and a standard ROS 2 Python launch file.
 - **Dynamic wiring:** typed `ReconcilePlan` diff plus an optional ROS 2
   reconciler node and executor adapters.
+- **Natural-language authoring:** [`docs/robot_author_agent.md`](docs/robot_author_agent.md)
+  guides AI coding agents from plain English to reference-accurate `robot.dot`
+  files validated end-to-end.
 - **License:** [Apache-2.0](LICENSE). See [NOTICE](NOTICE) and
   [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 - **Pure-Python core:** the core compiler and tests require **no ROS 2
@@ -42,8 +45,9 @@ The optional ROS 2 runtime layer (`graph2ros.ros`) uses system ROS 2 packages
 ## Quickstart
 
 ```bash
-# Validate DOT against the built-in Device Catalog
+# Validate DOT against the built-in Device Catalog (--strict treats warnings as errors)
 graph2ros validate examples/diff_drive/robot.dot
+graph2ros validate examples/diff_drive/robot.dot --strict
 
 # Validate with a user catalog deep-merged over the built-in catalog
 graph2ros validate examples/diff_drive/robot.dot --catalog my_catalog.yaml
@@ -96,6 +100,60 @@ attribution, pinned commits, and licenses. The documentation graph SVGs use an
 explicit white background and dark text so they remain readable on GitHub light
 and dark themes.
 
+## Generate Robots from Natural Language
+
+Point your AI coding agent at [`docs/robot_author_agent.md`](docs/robot_author_agent.md)
+with a plain-English description to produce a validated `robot.dot` (and
+optional `catalog.yaml`) along with verified ROS 2 artifacts
+(`robot.urdf.xacro`, `controllers.yaml`, `params/*.yaml`, `robot.launch.py`,
+`robot.svg`).
+
+Quick template:
+
+> Follow `docs/robot_author_agent.md`. Design `examples/<name>/robot.dot` for a `<drive type / arm>` robot with `<sensors>`, `<controllers>`, and `<SLAM or localization>` on ROS 2 `<distro>`.
+
+### Existing Open-Source Robots
+
+- **Clearpath Husky A200 (Outdoor 4WD + 3D LiDAR + EKF + Mapping):**
+  > Follow `docs/robot_author_agent.md`. Create `examples/husky_a200/robot.dot` for a Clearpath Husky A200 (skid-steer/diff-drive via `diff_drive_controller`) with a front 3D LiDAR on the top plate, an IMU inside the chassis, `robot_localization` EKF odometry, and `slam_toolbox` mapping on ROS 2 Jazzy. Use `TwistStamped` for `cmd_vel` and make sure only one node owns `odom -> base_link`.
+
+- **Linorobot2 Mecanum (Holonomic + Localization Mode):**
+  > Follow `docs/robot_author_agent.md`. Create `examples/linorobot2_mecanum/robot.dot` matching Linorobot2's mecanum configuration with four driven wheels, a 2D LiDAR, an IMU, a front RGB camera, and Nav2 localization mode (`map_server` + `amcl` + `nav2_controller`, no `slam_toolbox`). Verify all joint names and controller interfaces.
+
+- **Franka Research 3 / Panda (7-DoF Manipulator):**
+  > Follow `docs/robot_author_agent.md`. Create `examples/franka_fr3/robot.dot` (with a local `catalog.yaml` if needed) for a 7-DoF Franka arm using `revolute` joints with reference joint limits, `joint_trajectory_controller` (`position` command / `position, velocity` state interfaces), and a `world -> ... -> hand/tcp` kinematic chain laid out top-to-bottom (`rankdir=TB`).
+
+- **Husarion ROSbot XL (Namespaced Mobile Robot):**
+  > Follow `docs/robot_author_agent.md`. Create `examples/rosbot_xl/robot.dot` for a Husarion ROSbot XL with its 4 wheels, LiDAR, IMU, and RGB camera. Model the compute nodes cleanly with explicit frame IDs and QoS profiles, and verify the generated `xacro` and `controllers.yaml`.
+
+- **F1TENTH Race Car (Ackermann Steering):**
+  > Follow `docs/robot_author_agent.md`. Create `examples/f1tenth/robot.dot` (with a local `catalog.yaml` for steering/drive joints) modeling a 1/10-scale Ackermann race car with a front 2D LiDAR, IMU, Ackermann steering controller, and teleop input. Document any controller assumptions.
+
+### Custom / Non-Existing Concept Robots
+
+- **SproutBot — Greenhouse Inspection Rover:**
+  > Follow `docs/robot_author_agent.md`. Design `examples/sproutbot/robot.dot` for a fictional compact greenhouse rover: diff-drive base (`ros2_control` mock hardware, 0.45 m track width, 0.08 m wheel radius), **front and rear 2D LiDARs** (`rate="15"`), a chassis IMU, a front RGB plant-inspection camera, EKF odometry, and `slam_toolbox` mapping. Explicitly list any estimated masses or offsets.
+
+- **ShelfReach — Warehouse Mobile Manipulator:**
+  > Follow `docs/robot_author_agent.md`. Design `examples/shelf_reach/robot.dot` for a fictional mobile manipulator combining a heavy diff-drive mobile base (`wheel_separation="0.55"`, `wheel_radius="0.10"`) with a vertical prismatic lift mount and a 6-DoF revolute arm ending in `tool0`, plus a wrist-mounted RGB camera and base LiDAR. Use separate controllers for the base and the arm, and include dashed kinematic edges showing the full TF tree.
+
+- **QuietCart — Library Book-Return Robot:**
+  > Follow `docs/robot_author_agent.md`. Design `examples/quiet_cart/robot.dot` for an indoor autonomous book cart using a differential-drive base, a front LiDAR, an IMU, a front RGB camera connected to an image rectification node (`managed="true"`), and localization-only navigation (`map_server` + `amcl` + `nav2_controller`) on a pre-built map.
+
+- **HelioSweep — Solar-Panel Cleaning Rover:**
+  > Follow `docs/robot_author_agent.md`. Design `examples/helio_sweep/robot.dot` for a fictional 4-wheel solar-panel cleaning rover with a tilting brush boom (`revolute` joint with ±45° limits), front RGB camera, and chassis IMU. Keep the drive wheels and brush actuator under `ros2_control` mock hardware and render the SVG cleanly.
+
+- **AbyssMini — Concept Underwater ROV (Non-Ground Example):**
+  > Follow `docs/robot_author_agent.md`. Create `examples/abyss_mini/robot.dot` and a minimal `examples/abyss_mini/catalog.yaml` for a small fictional inspection ROV with 4 horizontal/vertical thruster actuators, a waterproof front RGB camera, an IMU, and a depth sensor topic publishing `sensor_msgs/msg/FluidPressure`. Verify `graph2ros validate`, `build`, `render`, and `xacro`.
+
+### Iterative Edit & Rewiring Prompts (`graph2ros diff`)
+
+- **Add a Sensor & Rewire Live:**
+  > Follow `docs/robot_author_agent.md`. Copy `examples/diff_drive/robot.dot` to `/tmp/diff_drive_v2.dot`, change `lidar_front` to `20 Hz`, add a rear-facing `lidar_rear` at `xyz="-0.16,0.0,0.12"`, rewire `slam` to consume `lidar_rear`, and run `graph2ros diff` against the original manifest to inspect the reconcile plan.
+
+- **Switch Mapping → Localization Safely:**
+  > Follow `docs/robot_author_agent.md`. Create a localization variant of `examples/turtlebot3_waffle_pi/robot.dot` by replacing `slam_toolbox` with `map_server -> amcl` (no simultaneous `map -> odom` broadcasters). Run `validate`, `build`, and `diff` against the mapping manifest and explain every action in the plan.
+
 ## DOT conventions
 
 ```dot
@@ -121,7 +179,8 @@ digraph diff_drive_bot {
       exec="spawner",
       controller_type="diff_drive_controller/DiffDriveController",
       wheel_separation="0.33",
-      wheel_radius="0.05"
+      wheel_radius="0.05",
+      use_stamped_vel="true"
     ];
   }
 
