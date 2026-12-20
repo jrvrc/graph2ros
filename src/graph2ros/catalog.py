@@ -87,7 +87,9 @@ _STRUCTURAL_EDGE_KEYS: frozenset[str] = frozenset(
 
 # Node attributes that control validation/generation behavior but are not ROS
 # parameters (they are still preserved in NodeIR.props).
-_NON_PARAM_NODE_KEYS: frozenset[str] = frozenset({"allow_rep103_mismatch"})
+_NON_PARAM_NODE_KEYS: frozenset[str] = frozenset(
+    {"allow_rep103_mismatch", "mesh", "gz_topic", "gz_direction"}
+)
 
 # Keys not copied into NodeIR.props because they are already represented by
 # dedicated IR fields (or are Graphviz layout noise).

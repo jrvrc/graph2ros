@@ -1,5 +1,10 @@
 # graph2ros
 
+[![CI](https://github.com/jrvrc/graph2ros/actions/workflows/ci.yml/badge.svg)](https://github.com/jrvrc/graph2ros/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/graph2ros)](https://pypi.org/project/graph2ros/)
+[![Python versions](https://img.shields.io/pypi/pyversions/graph2ros)](https://pypi.org/project/graph2ros/)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 `graph2ros` compiles a declarative **Graphviz DOT** description of a robot into
 a validated **Graph IR** (`robot_manifest.json`), generates standard **ROS 2**
 artifacts, and computes/applies **live reconcile plans** between two snapshots.
@@ -36,7 +41,15 @@ dot -V
 
 ## Install
 
-Requires Python >= 3.11 and the Graphviz CLI.
+Requires Python >= 3.11 and the external **Graphviz CLI** (`dot`, EPL-2.0 — install
+it separately, for example `sudo apt-get install graphviz`; see
+[External requirement: Graphviz CLI](#external-requirement-graphviz-cli)).
+
+```bash
+python -m pip install graph2ros
+```
+
+For contributors:
 
 ```bash
 python -m pip install -e ".[dev]"   # core + pytest/ruff/mypy
@@ -61,8 +74,20 @@ graph2ros validate examples/diff_drive/robot.dot --catalog my_catalog.yaml
 # Export the RobotGraphIR JSON Schema
 graph2ros schema
 
-# Build static artifacts into --out
+# Build static artifacts into --out (emits robot.rviz alongside the other files)
 graph2ros build examples/diff_drive/robot.dot --out build/diff_drive
+
+# Scaffold a ready-to-colcon-build ament_cmake ROS 2 package
+graph2ros build examples/ros2_control_diffbot/robot.dot --out /tmp/diffbot_bringup \
+  --ros-pkg diffbot_bringup
+
+# Add a Gazebo Sim ros_gz_bridge config (<out>/gz_bridge.yaml, or config/ under --ros-pkg)
+graph2ros build examples/turtlebot3_waffle_pi/robot.dot \
+  --catalog examples/turtlebot3_waffle_pi/catalog.yaml --out build/tb3 --gz-bridge
+
+# Import an existing URDF or Xacro description into a graph2ros DOT file
+graph2ros import-urdf robot.urdf --out robot.dot
+graph2ros import-urdf robot.urdf.xacro --out robot.dot --name my_robot --rankdir TB
 
 # Render a DOT diagram to SVG through Graphviz
 graph2ros render examples/diff_drive/robot.dot --out build/diff_drive/robot.svg
@@ -82,8 +107,38 @@ graph2ros diff build/diff_drive/robot_manifest.json desired.dot --output plan.js
 ├── params/
 │   ├── lidar_front.yaml     # per-node ros__parameters
 │   └── ...
-└── robot.launch.py          # standard ROS 2 Python launch with topic remappings
+├── robot.launch.py          # standard ROS 2 Python launch with topic remappings
+├── robot.rviz               # ready-to-open RViz2 config (auto Fixed Frame + displays)
+└── gz_bridge.yaml           # optional, only with --gz-bridge
 ```
+
+`robot.rviz` selects `map` when `slam_toolbox` / `map_server` / `amcl` is
+present, `odom` for `ekf_node` / `diff_drive_controller`, and otherwise the
+kinematic root link. It includes Grid, RobotModel (`/robot_description`), and TF
+displays, and auto-wires deduplicated `LaserScan`, `Image`, `Map`, and
+`Odometry` topic displays with the edge's resolved QoS reliability/durability.
+No display is generated for `sensor_msgs/msg/Imu` because standard
+`rviz_default_plugins` does not ship an IMU display plugin.
+
+With `--ros-pkg <pkg_name>` (REP-144 validated), `graph2ros build` writes an
+`ament_cmake` package scaffold instead: `package.xml`,
+`CMakeLists.txt`, `urdf/`, `config/{robot_manifest.json,controllers.yaml,params/}`,
+`launch/robot.launch.py` (using `FindPackageShare` / `PathJoinSubstitution` and
+an optional `use_rviz:=true` arg), `rviz/robot.rviz`, and optional
+`config/gz_bridge.yaml`.
+
+`--gz-bridge` generates a modern `ros_gz_bridge` array-of-maps config
+(Gazebo Harmonic+ `gz.msgs.*` types) with an always-present `/clock` bridge,
+deduplicated sensor/odometry/command topics, optional edge/node `gz_topic` and
+`gz_direction` overrides, and warnings for unmapped message types (for example
+`TwistStamped` or `OccupancyGrid`).
+
+`graph2ros import-urdf` parses URDF XML with the standard library (expanding
+`*.xacro` via the external `xacro` CLI subprocess), preserves links, masses,
+primitive geometry or `mesh="..."` attributes, joints/origins/axes/limits,
+`<ros2_control>` interfaces and hardware plugin, and emits dashed kinematic
+edges plus clustered body/actuator/sensor/frame subgraphs. Arm-like chains with
+three or more revolute position-controlled joints default to `rankdir=TB`.
 
 ## Tested Open-Source Robots
 

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -8,17 +8,21 @@ version = "0.1.0"
 description = "Compile declarative Graphviz DOT robot descriptions into validated ROS 2 artifacts and runtime reconcile plans."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md"]
 authors = [{ name = "graph2ros contributors" }]
 keywords = ["ros2", "graphviz", "dot", "robotics", "urdf", "xacro"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Software Development :: Code Generators",
 ]
 dependencies = [
     "pydantic>=2.7",
@@ -39,11 +43,31 @@ dev = [
     "types-PyYAML>=6.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/jrvrc/graph2ros"
+Repository = "https://github.com/jrvrc/graph2ros"
+Issues = "https://github.com/jrvrc/graph2ros/issues"
+Changelog = "https://github.com/jrvrc/graph2ros/blob/main/CHANGELOG.md"
+
 [project.scripts]
 graph2ros = "graph2ros.cli:app"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/graph2ros"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/tests",
+    "/examples",
+    "/docs",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+    "/NOTICE",
+    "/THIRD_PARTY_LICENSES.md",
+    "/pyproject.toml",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

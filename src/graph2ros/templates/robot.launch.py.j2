@@ -6,19 +6,34 @@ import sys
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, LogInfo
 from launch.conditions import IfCondition, UnlessCondition
-from launch.substitutions import Command, FindExecutable, LaunchConfiguration
+from launch.substitutions import (
+    Command,
+    FindExecutable,
+    LaunchConfiguration{% if ros_pkg %},
+    PathJoinSubstitution{% endif %},
+)
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
-
+{% if ros_pkg %}
+from launch_ros.substitutions import FindPackageShare
+{% endif %}
 
 def generate_launch_description():
+{% if ros_pkg %}
+    package_share = FindPackageShare({{ ros_pkg | pyrepr }})
+{% else %}
     launch_dir = os.path.dirname(os.path.abspath(__file__))
+{% endif %}
     robot_description = ParameterValue(
         Command(
             [
                 FindExecutable(name="xacro"),
                 " ",
+{% if ros_pkg %}
+                PathJoinSubstitution([package_share, "urdf", "robot.urdf.xacro"]),
+{% else %}
                 os.path.join(launch_dir, "robot.urdf.xacro"),
+{% endif %}
             ]
         ),
         value_type=str,
@@ -26,6 +41,9 @@ def generate_launch_description():
     use_sim_time = LaunchConfiguration("use_sim_time")
     actions = [
         DeclareLaunchArgument("use_sim_time", default_value="false"),
+{% if ros_pkg %}
+        DeclareLaunchArgument("use_rviz", default_value="false"),
+{% endif %}
 {% if has_interactive_nodes %}
         DeclareLaunchArgument(
             "enable_interactive_nodes",
@@ -53,7 +71,11 @@ def generate_launch_description():
             name="controller_manager",
             parameters=[
                 {"robot_description": robot_description, "use_sim_time": use_sim_time},
+{% if ros_pkg %}
+                PathJoinSubstitution([package_share, "config", "controllers.yaml"]),
+{% else %}
                 os.path.join(launch_dir, "controllers.yaml"),
+{% endif %}
             ],
             output="screen",
         ),
@@ -66,7 +88,11 @@ def generate_launch_description():
             parameters=[
                 {"use_sim_time": use_sim_time},
 {% if node.params_file %}
+{% if ros_pkg %}
+                PathJoinSubstitution([package_share, "config", {{ node.params_file | pyrepr }}]),
+{% else %}
                 os.path.join(launch_dir, {{ node.params_file | pyrepr }}),
+{% endif %}
 {% endif %}
             ],
             remappings=[{% for remap in node.remappings %}({{ remap[0] | pyrepr }}, {{ remap[1] | pyrepr }}){% if not loop.last %}, {% endif %}{% endfor %}],
@@ -85,7 +111,11 @@ def generate_launch_description():
                 "--controller-manager",
                 "/controller_manager",
                 "--param-file",
+{% if ros_pkg %}
+                PathJoinSubstitution([package_share, "config", "controllers.yaml"]),
+{% else %}
                 os.path.join(launch_dir, "controllers.yaml"),
+{% endif %}
 {% if spawner.ros_args %}
                 "--controller-ros-args",
                 {{ spawner.ros_args | pyrepr }},
@@ -94,5 +124,20 @@ def generate_launch_description():
             output="screen",
         ),
 {% endfor %}
+{% if ros_pkg %}
+        # Optional RViz2 using rviz/robot.rviz from the installed package share.
+        Node(
+            package="rviz2",
+            executable="rviz2",
+            name="rviz2",
+            arguments=[
+                "-d",
+                PathJoinSubstitution([package_share, "rviz", "robot.rviz"]),
+            ],
+            parameters=[{"use_sim_time": use_sim_time}],
+            condition=IfCondition(LaunchConfiguration("use_rviz")),
+            output="screen",
+        ),
+{% endif %}
     ]
     return LaunchDescription(actions)

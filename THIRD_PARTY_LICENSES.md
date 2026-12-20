@@ -49,6 +49,10 @@ lazily.
 | ROS 2 `tf2_ros` | BSD-3-Clause | `/tf_static` updates |
 | ROS 2 `geometry_msgs` | Apache-2.0 | Transform messages |
 | ROS 2 `std_srvs` | Apache-2.0 | Generic trigger service fallback |
+| ROS 2 `xacro` | Apache-2.0 | External CLI subprocess for `import-urdf` `.xacro` expansion and generated robot descriptions |
+| ROS 2 `rviz2` | Apache-2.0 | Optional visualization of generated `robot.rviz` configurations |
+| ROS 2 `ros_gz_bridge` | Apache-2.0 | Runtime bridge for generated `gz_bridge.yaml` configurations |
+| ROS 2 `ament_cmake` | Apache-2.0 | Build tool for generated `--ros-pkg` package scaffolds |
 | [better_launch](https://github.com/dfki-ric/better_launch) | MIT | Optional launch backend pattern |
 | [sugarcoat / automatika_ros_sugar](https://github.com/automatika-robotics/sugarcoat) | MIT | Optional managed-node integration (`ReplaceTopic`, `ChangeParameter` services) |
 

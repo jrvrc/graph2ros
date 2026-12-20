@@ -22,11 +22,19 @@ External system requirement (NOT linked or vendored):
     the Eclipse Public License 2.0 (EPL-2.0); that license applies to the
     separate Graphviz installation, not to graph2ros.
 
+Optional external system tool (subprocess only, not linked or vendored):
+  - ROS 2 `xacro` (Apache-2.0)
+    Used only when `graph2ros import-urdf` imports a `*.xacro` input. Invoked
+    strictly as an external subprocess; no xacro source code is vendored.
+
 Optional runtime integration (not required by the core compiler and not
 installed as a core dependency):
   - ROS 2 client libraries and message packages: rclpy, composition_interfaces,
     lifecycle_msgs, controller_manager_msgs, rcl_interfaces, tf2_ros,
     geometry_msgs, std_srvs (Apache-2.0 / BSD-3-Clause, as distributed by ROS 2)
+  - ROS 2 `xacro`, `rviz2`, `ros_gz_bridge`, `ament_cmake` (Apache-2.0)
+    Used for generated descriptions, RViz configs, Gazebo bridge configs, and
+    optional `--ros-pkg` package scaffolds respectively; not bundled.
   - better_launch (MIT)       https://github.com/dfki-ric/better_launch
   - sugarcoat / automatika_ros_sugar (MIT)
                               https://github.com/automatika-robotics/sugarcoat

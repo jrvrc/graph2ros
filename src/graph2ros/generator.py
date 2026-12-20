@@ -13,6 +13,7 @@ import yaml
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, Template
 
 from .errors import GenerationError
+from .gz_bridge import build_gz_bridge
 from .ir import NodeIR, RobotGraphIR
 from .validator import parse_spatial
 
@@ -27,10 +28,25 @@ class GenerationResult:
 
     output_dir: Path
     files: list[Path] = field(default_factory=list)
+    manifest_relative: str = "robot_manifest.json"
+    warnings: list[str] = field(default_factory=list)
 
     @property
     def manifest_path(self) -> Path:
-        return self.output_dir / "robot_manifest.json"
+        return self.output_dir / self.manifest_relative
+
+
+_ROS_PKG_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def validate_ros_package_name(name: str) -> str:
+    """Validate a ROS 2 package name against REP-144 naming rules."""
+    if not name or not _ROS_PKG_NAME_RE.match(name) or "__" in name:
+        raise GenerationError(
+            f"Invalid ROS 2 package name '{name}': must match REP-144 "
+            "^[a-z][a-z0-9_]*$ and contain no consecutive underscores"
+        )
+    return name
 
 
 def _json_scalar(value: Any) -> str:
@@ -650,7 +666,9 @@ def _node_remappings(
     return [list(item) for item in sorted(remappings)]
 
 
-def _launch_context(graph: RobotGraphIR) -> dict[str, Any]:
+def _launch_context(
+    graph: RobotGraphIR, *, ros_pkg: str | None = None
+) -> dict[str, Any]:
     controller_ctx = _controller_context(graph)
     params_files = set(render_node_params(graph))
     nodes: list[dict[str, Any]] = []
@@ -677,6 +695,7 @@ def _launch_context(graph: RobotGraphIR) -> dict[str, Any]:
         )
     return {
         "robot_name": graph.name,
+        "ros_pkg": ros_pkg,
         "nodes": nodes,
         "spawners": controller_ctx["spawners"],
         "has_control": controller_ctx["has_control"],
@@ -684,30 +703,288 @@ def _launch_context(graph: RobotGraphIR) -> dict[str, Any]:
     }
 
 
-def render_launch_py(graph: RobotGraphIR) -> str:
+def render_launch_py(graph: RobotGraphIR, *, ros_pkg: str | None = None) -> str:
     """Render ``robot.launch.py`` content for a graph."""
+    if ros_pkg is not None:
+        validate_ros_package_name(ros_pkg)
     env = _environment()
     template = _load_template(env, "robot.launch.py.j2")
-    return template.render(**_launch_context(graph))
+    return template.render(**_launch_context(graph, ros_pkg=ros_pkg))
 
 
-def generate_artifacts(graph: RobotGraphIR, out_dir: str | Path) -> GenerationResult:
-    """Generate all static ROS 2 artifacts into ``out_dir``."""
+def _ros_exec_depends(graph: RobotGraphIR, *, gz_bridge: bool = False) -> list[str]:
+    dependencies = {"robot_state_publisher", "xacro", "rviz2"}
+    for node in graph.nodes:
+        if node.pkg:
+            dependencies.add(node.pkg)
+    has_controller = any(
+        node.params.get("controller_type", node.props.get("controller_type")) is not None
+        for node in graph.nodes
+    )
+    has_actuator = any(
+        node.ros2_control is not None or node.category == "actuator"
+        for node in graph.nodes
+    )
+    if has_controller or has_actuator:
+        dependencies.update({"controller_manager", "ros2_control", "ros2_controllers"})
+    if gz_bridge:
+        dependencies.add("ros_gz_bridge")
+    return sorted(dependencies)
+
+
+def render_package_xml(
+    graph: RobotGraphIR, package_name: str, *, gz_bridge: bool = False
+) -> str:
+    """Render an ament_cmake ``package.xml`` for a generated ROS package."""
+    validate_ros_package_name(package_name)
+    env = _environment()
+    template = _load_template(env, "package.xml.j2")
+    return template.render(
+        package_name=package_name,
+        robot_name=graph.name,
+        exec_depends=_ros_exec_depends(graph, gz_bridge=gz_bridge),
+    )
+
+
+def render_cmakelists(package_name: str) -> str:
+    """Render an ament_cmake ``CMakeLists.txt`` installing generated assets."""
+    validate_ros_package_name(package_name)
+    env = _environment()
+    template = _load_template(env, "CMakeLists.txt.j2")
+    return template.render(package_name=package_name)
+
+
+def _is_slam_toolbox_node(node: NodeIR) -> bool:
+    text = " ".join(filter(None, (node.name, node.pkg, node.executable))).lower()
+    return "slam_toolbox" in text
+
+
+def _is_map_server_node(node: NodeIR) -> bool:
+    text = " ".join(filter(None, (node.name, node.pkg, node.executable))).lower()
+    return "map_server" in text
+
+
+def _is_amcl_node(node: NodeIR) -> bool:
+    text = " ".join(filter(None, (node.name, node.pkg, node.executable))).lower()
+    return "amcl" in text
+
+
+def _is_ekf_node(node: NodeIR) -> bool:
+    text = " ".join(filter(None, (node.name, node.pkg, node.executable))).lower()
+    return "ekf" in text or (node.pkg or "").lower() == "robot_localization"
+
+
+def _is_diff_drive_controller_node(node: NodeIR) -> bool:
+    raw = node.params.get("controller_type", node.props.get("controller_type"))
+    if raw is not None and "diff_drive_controller" in str(raw).lower():
+        return True
+    return "diff_drive_controller" in node.name.lower()
+
+
+def _kinematic_root(graph: RobotGraphIR) -> str:
+    physical = _physical_nodes(graph)
+    physical_names = {node.name for node in physical}
+    roots = [
+        node
+        for node in physical
+        if node.parent is None or node.parent not in physical_names
+    ]
+    if not roots:
+        return "base_link"
+    preferred = {"base_footprint": 0, "base_link": 1, "world": 2}
+    roots.sort(
+        key=lambda node: (
+            preferred.get(node.name, 3),
+            graph.nodes.index(node) if node in graph.nodes else 0,
+            node.name,
+        )
+    )
+    return roots[0].name
+
+
+def select_rviz_fixed_frame(graph: RobotGraphIR) -> str:
+    """Choose the RViz Fixed Frame for a graph.
+
+    Priority: ``map`` for SLAM/localization stacks, then ``odom`` for EKF or
+    diff-drive odometry, otherwise the kinematic root link.
+    """
+    if any(
+        _is_slam_toolbox_node(node) or _is_map_server_node(node) or _is_amcl_node(node)
+        for node in graph.nodes
+    ):
+        return "map"
+    if any(
+        _is_ekf_node(node) or _is_diff_drive_controller_node(node)
+        for node in graph.nodes
+    ):
+        return "odom"
+    return _kinematic_root(graph)
+
+
+_RVIZ_TOPIC_DISPLAYS: dict[str, tuple[str, str, float]] = {
+    "sensor_msgs/msg/LaserScan": ("LaserScan", "rviz_default_plugins/LaserScan", 1.0),
+    "sensor_msgs/msg/Image": ("Image", "rviz_default_plugins/Image", 1.0),
+    "nav_msgs/msg/OccupancyGrid": ("Map", "rviz_default_plugins/Map", 0.7),
+    "nav_msgs/msg/Odometry": ("Odometry", "rviz_default_plugins/Odometry", 1.0),
+}
+# Standard rviz_default_plugins does not ship an IMU display plugin, so no
+# broken display entry is generated for sensor_msgs/msg/Imu.
+_RVIZ_IGNORED_MSG_TYPES: frozenset[str] = frozenset({"sensor_msgs/msg/Imu"})
+
+
+def _canonical_ros_msg_type(msg_type: str) -> str:
+    cleaned = msg_type.strip()
+    parts = cleaned.split("/")
+    if len(parts) == 2 and parts[0] and parts[1]:
+        return f"{parts[0]}/msg/{parts[1]}"
+    return cleaned
+
+
+def _rviz_qos(edge: Any) -> dict[str, Any]:
+    profile = edge.qos_profile
+    reliability_raw = str(profile.reliability if profile else "reliable").lower()
+    durability_raw = str(profile.durability if profile else "volatile").lower()
+    history_raw = str(profile.history if profile else "keep_last").lower()
+    depth = int(profile.depth) if profile else 5
+    reliability = (
+        "Best Effort"
+        if reliability_raw.replace("-", "_").replace(" ", "_") in {"best_effort", "besteffort"}
+        else "Reliable"
+    )
+    durability = "Transient Local" if durability_raw.startswith("transient") else "Volatile"
+    history = (
+        "Keep All" if history_raw.replace("-", "_") in {"keep_all", "keepall"} else "Keep Last"
+    )
+    return {
+        "depth": max(depth, 1),
+        "reliability": reliability,
+        "durability": durability,
+        "history": history,
+    }
+
+
+def _rviz_topic_displays(graph: RobotGraphIR) -> list[dict[str, Any]]:
+    displays: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    used_names: set[str] = set()
+    for edge in graph.edges:
+        if edge.kind != "topic" or not edge.topic or not edge.msg_type:
+            continue
+        msg_type = _canonical_ros_msg_type(edge.msg_type)
+        if msg_type in _RVIZ_IGNORED_MSG_TYPES or msg_type not in _RVIZ_TOPIC_DISPLAYS:
+            continue
+        key = (edge.topic, msg_type)
+        if key in seen:
+            continue
+        seen.add(key)
+        short_name, class_name, alpha = _RVIZ_TOPIC_DISPLAYS[msg_type]
+        base_name = f"{short_name} ({edge.topic})"
+        name = base_name
+        suffix = 2
+        while name in used_names:
+            name = f"{base_name} {suffix}"
+            suffix += 1
+        used_names.add(name)
+        qos = _rviz_qos(edge)
+        extra: dict[str, Any] = {}
+        keep: int | None = None
+        if msg_type == "nav_msgs/msg/Odometry":
+            keep = 50
+            extra["Shape"] = "Arrow"
+        elif msg_type == "sensor_msgs/msg/LaserScan":
+            extra["Size (m)"] = 0.05
+            extra["Style"] = "Flat Squares"
+        elif msg_type == "nav_msgs/msg/OccupancyGrid":
+            extra["Color Scheme"] = "map"
+            extra["Draw Behind"] = False
+        displays.append(
+            {
+                "name": name,
+                "class_name": class_name,
+                "alpha": alpha,
+                "topic": edge.topic,
+                "keep": keep,
+                "extra": extra,
+                **qos,
+            }
+        )
+    return displays
+
+
+def render_gz_bridge(graph: RobotGraphIR) -> tuple[str, list[str]]:
+    """Render ``gz_bridge.yaml`` content and return generation warnings."""
+    bridge = build_gz_bridge(graph)
+    env = _environment()
+    template = _load_template(env, "gz_bridge.yaml.j2")
+    text = template.render(entries=bridge.entries)
+    return text, bridge.warnings
+
+
+def render_rviz(graph: RobotGraphIR) -> str:
+    """Render ``robot.rviz`` content for a graph."""
+    env = _environment()
+    template = _load_template(env, "robot.rviz.j2")
+    return template.render(
+        fixed_frame=select_rviz_fixed_frame(graph),
+        topic_displays=_rviz_topic_displays(graph),
+    )
+
+
+def _write_checked_yaml(path: Path, text: str, *, label: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        yaml.safe_load(text)
+    except yaml.YAMLError as exc:  # pragma: no cover - template invariant
+        raise GenerationError(f"Generated {label} is invalid YAML: {exc}") from exc
+    path.write_text(text, encoding="utf-8")
+
+
+def generate_artifacts(
+    graph: RobotGraphIR,
+    out_dir: str | Path,
+    *,
+    ros_pkg: str | None = None,
+    gz_bridge: bool = False,
+) -> GenerationResult:
+    """Generate all static ROS 2 artifacts into ``out_dir``.
+
+    With ``ros_pkg`` omitted, the historical flat layout is preserved. With
+    ``ros_pkg`` set, a ready-to-``colcon build`` ament_cmake package scaffold is
+    emitted under ``out_dir``.
+    """
     output_dir = Path(out_dir)
+    if ros_pkg is not None:
+        validate_ros_package_name(ros_pkg)
     output_dir.mkdir(parents=True, exist_ok=True)
-    result = GenerationResult(output_dir=output_dir)
+    manifest_rel = "config/robot_manifest.json" if ros_pkg else "robot_manifest.json"
+    result = GenerationResult(output_dir=output_dir, manifest_relative=manifest_rel)
+
+    if ros_pkg is not None:
+        package_xml_path = output_dir / "package.xml"
+        package_xml_path.write_text(
+            render_package_xml(graph, ros_pkg, gz_bridge=gz_bridge),
+            encoding="utf-8",
+        )
+        result.files.append(package_xml_path)
+        cmakelists_path = output_dir / "CMakeLists.txt"
+        cmakelists_path.write_text(render_cmakelists(ros_pkg), encoding="utf-8")
+        result.files.append(cmakelists_path)
 
     manifest = graph.model_dump(mode="json")
     manifest_text = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
-    manifest_path = output_dir / "robot_manifest.json"
+    manifest_path = output_dir / manifest_rel
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(manifest_text, encoding="utf-8")
     result.files.append(manifest_path)
 
-    urdf_path = output_dir / "robot.urdf.xacro"
+    urdf_path = output_dir / ("urdf/robot.urdf.xacro" if ros_pkg else "robot.urdf.xacro")
+    urdf_path.parent.mkdir(parents=True, exist_ok=True)
     urdf_path.write_text(render_urdf(graph), encoding="utf-8")
     result.files.append(urdf_path)
 
-    controllers_path = output_dir / "controllers.yaml"
+    controllers_rel = "config/controllers.yaml" if ros_pkg else "controllers.yaml"
+    controllers_path = output_dir / controllers_rel
+    controllers_path.parent.mkdir(parents=True, exist_ok=True)
     controllers_text = render_controllers_yaml(graph)
     # Validate our YAML emission before writing so malformed output fails loudly.
     try:
@@ -717,18 +994,28 @@ def generate_artifacts(graph: RobotGraphIR, out_dir: str | Path) -> GenerationRe
     controllers_path.write_text(controllers_text, encoding="utf-8")
     result.files.append(controllers_path)
 
+    params_root = output_dir / ("config" if ros_pkg else "")
     for relative_path, content in sorted(render_node_params(graph).items()):
-        path = output_dir / relative_path
-        path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            yaml.safe_load(content)
-        except yaml.YAMLError as exc:  # pragma: no cover - template invariant
-            raise GenerationError(f"Generated {relative_path} is invalid YAML: {exc}") from exc
-        path.write_text(content, encoding="utf-8")
+        path = params_root / relative_path
+        _write_checked_yaml(path, content, label=relative_path)
         result.files.append(path)
 
-    launch_path = output_dir / "robot.launch.py"
-    launch_path.write_text(render_launch_py(graph), encoding="utf-8")
+    launch_path = output_dir / ("launch/robot.launch.py" if ros_pkg else "robot.launch.py")
+    launch_path.parent.mkdir(parents=True, exist_ok=True)
+    launch_path.write_text(render_launch_py(graph, ros_pkg=ros_pkg), encoding="utf-8")
     result.files.append(launch_path)
+
+    rviz_rel = "rviz/robot.rviz" if ros_pkg else "robot.rviz"
+    rviz_path = output_dir / rviz_rel
+    _write_checked_yaml(rviz_path, render_rviz(graph), label="robot.rviz")
+    result.files.append(rviz_path)
+
+    if gz_bridge:
+        bridge_text, bridge_warnings = render_gz_bridge(graph)
+        bridge_rel = "config/gz_bridge.yaml" if ros_pkg else "gz_bridge.yaml"
+        bridge_path = output_dir / bridge_rel
+        _write_checked_yaml(bridge_path, bridge_text, label="gz_bridge.yaml")
+        result.files.append(bridge_path)
+        result.warnings.extend(bridge_warnings)
 
     return result

@@ -9,12 +9,14 @@ from typing import Annotated
 import typer
 from pydantic import ValidationError as PydanticValidationError
 
+from . import __version__
 from .catalog import DeviceCatalog, load_catalog, resolve_graph
 from .diff import diff_graphs
 from .dot_loader import load_dot, render_svg
 from .errors import Graph2RosError
 from .generator import generate_artifacts
 from .ir import RobotGraphIR
+from .urdf_importer import import_urdf
 from .validator import ValidationReport, validate_graph
 
 app = typer.Typer(
@@ -28,6 +30,27 @@ app = typer.Typer(
 def _fail(message: str) -> None:
     typer.echo(f"Error: {message}", err=True)
     raise typer.Exit(code=1)
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(f"graph2ros {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def _main_callback(
+    version_option: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            callback=_version_callback,
+            is_eager=True,
+            help="Show the graph2ros version and exit.",
+        ),
+    ] = False,
+) -> None:
+    """Compile Graphviz DOT robot descriptions into validated ROS 2 artifacts."""
 
 
 def _report_to_dict(report: ValidationReport) -> dict[str, object]:
@@ -135,6 +158,21 @@ def build_command(
         bool,
         typer.Option("--strict", help="Treat validation warnings as errors"),
     ] = False,
+    ros_pkg: Annotated[
+        str | None,
+        typer.Option(
+            "--ros-pkg",
+            metavar="PKG_NAME",
+            help="Emit a ready-to-colcon-build ament_cmake ROS 2 package scaffold",
+        ),
+    ] = None,
+    gz_bridge: Annotated[
+        bool,
+        typer.Option(
+            "--gz-bridge",
+            help="Generate a ros_gz_bridge YAML config for Gazebo Sim",
+        ),
+    ] = False,
 ) -> None:
     """Validate a DOT graph and generate static ROS 2 artifacts."""
     try:
@@ -156,10 +194,14 @@ def build_command(
                     "Error: validation warnings treated as errors (--strict)", err=True
                 )
             raise typer.Exit(code=1)
-        result = generate_artifacts(graph, out)
+        result = generate_artifacts(
+            graph, out, ros_pkg=ros_pkg, gz_bridge=gz_bridge
+        )
     except Graph2RosError as exc:
         _fail(str(exc))
         return
+    for generation_warning in result.warnings:
+        typer.echo(f"Warning: {generation_warning}", err=True)
     typer.echo(
         f"Built {graph.name}: {len(result.files)} files written to {result.output_dir}"
     )
@@ -253,6 +295,37 @@ def diff_command(
         typer.echo(f"Wrote reconcile plan ({len(plan.actions)} actions) to {output}")
     else:
         typer.echo(payload)
+
+
+@app.command("import-urdf")
+def import_urdf_command(
+    input_file: Annotated[
+        Path, typer.Argument(help="Input .urdf or .urdf.xacro robot description")
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", "-o", help="Output .dot file path"),
+    ],
+    name: Annotated[
+        str | None,
+        typer.Option("--name", help="Override robot/DOT graph name"),
+    ] = None,
+    rankdir: Annotated[
+        str | None,
+        typer.Option("--rankdir", help="Graphviz rank direction: LR or TB"),
+    ] = None,
+) -> None:
+    """Import a URDF or Xacro description into a readable graph2ros DOT file."""
+    try:
+        result = import_urdf(input_file, out, name=name, rankdir=rankdir)
+    except Graph2RosError as exc:
+        _fail(str(exc))
+        return
+    typer.echo(
+        f"Imported {result.robot_name}: {result.link_count} links, "
+        f"{result.joint_count} joints -> {result.output_path} "
+        f"(rankdir={result.rankdir})"
+    )
 
 
 @app.command("render")
