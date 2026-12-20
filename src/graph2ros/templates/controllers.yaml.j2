@@ -1,0 +1,18 @@
+controller_manager:
+  ros__parameters:
+    update_rate: {{ update_rate }}
+{% for controller in manager_controllers %}
+    {{ controller.name | yaml_key }}:
+      type: {{ controller.type | yaml_value }}
+{% endfor %}
+{% for controller in controller_params %}
+{{ controller.name | yaml_key }}:
+  ros__parameters:
+{% if controller.params %}
+{% for key, value in controller.params.items() %}
+    {{ key | yaml_key }}: {{ value | yaml_value }}
+{% endfor %}
+{% else %}
+    {}
+{% endif %}
+{% endfor %}

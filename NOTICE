@@ -1,0 +1,34 @@
+graph2ros
+Copyright 2026 graph2ros contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+graph2ros builds on the following open-source projects and external tools.
+Only permissively licensed direct dependencies are imported as Python libraries.
+
+Direct Python dependencies:
+  - pydantic (MIT)            https://github.com/pydantic/pydantic
+  - PyYAML (MIT)              https://github.com/yaml/pyyaml
+  - Jinja2 (BSD-3-Clause)     https://github.com/pallets/jinja
+  - Typer (MIT)               https://github.com/fastapi/typer
+
+External system requirement (NOT linked or vendored):
+  - Graphviz `dot` command-line tool (EPL-2.0)
+    https://graphviz.org/
+    graph2ros invokes `dot -Tjson0` and `dot -Tsvg` strictly as an external
+    subprocess. No Graphviz source code is vendored and no Graphviz C library
+    is linked into graph2ros. Graphviz must be installed separately by the user
+    (for example, `apt-get install graphviz`). Graphviz itself is licensed under
+    the Eclipse Public License 2.0 (EPL-2.0); that license applies to the
+    separate Graphviz installation, not to graph2ros.
+
+Optional runtime integration (not required by the core compiler and not
+installed as a core dependency):
+  - ROS 2 client libraries and message packages: rclpy, composition_interfaces,
+    lifecycle_msgs, controller_manager_msgs, rcl_interfaces, tf2_ros,
+    geometry_msgs, std_srvs (Apache-2.0 / BSD-3-Clause, as distributed by ROS 2)
+  - better_launch (MIT)       https://github.com/dfki-ric/better_launch
+  - sugarcoat / automatika_ros_sugar (MIT)
+                              https://github.com/automatika-robotics/sugarcoat
+
+See THIRD_PARTY_LICENSES.md for the SPDX identifier table.

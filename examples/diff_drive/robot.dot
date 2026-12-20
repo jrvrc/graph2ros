@@ -1,0 +1,143 @@
+digraph diff_drive_bot {
+  rankdir=LR;
+  node [shape=box, style=rounded, fontname="Helvetica"];
+  edge [fontname="Helvetica", fontsize=10];
+
+  subgraph cluster_body {
+    label="Chassis";
+    style=dashed;
+
+    base_link [
+      label="Base Link",
+      kind="link",
+      box="0.40,0.30,0.12",
+      mass="5.0"
+    ];
+  }
+
+  subgraph cluster_sensors {
+    label="Sensors";
+    style=dashed;
+
+    lidar_front [
+      label="Front LiDAR",
+      kind="lidar",
+      shape=ellipse,
+      parent="base_link",
+      frame="lidar_front",
+      xyz="0.16,0.0,0.12",
+      rpy="0.0,0.0,0.0",
+      rate="10"
+    ];
+
+    camera_front [
+      label="Front RGB Camera",
+      kind="camera_rgb",
+      shape=ellipse,
+      parent="base_link",
+      frame="camera_front",
+      xyz="0.20,0.0,0.04",
+      rpy="0.0,0.0,0.0",
+      fps="30"
+    ];
+
+    imu_base [
+      label="Base IMU",
+      kind="imu",
+      shape=diamond,
+      parent="base_link",
+      frame="imu_base",
+      xyz="0.0,0.0,0.06",
+      rpy="0.0,0.0,0.0",
+      rate="100"
+    ];
+  }
+
+  subgraph cluster_actuators {
+    label="Actuators (ros2_control)";
+    style=dashed;
+
+    wheel_left [
+      label="Left Wheel",
+      kind="motor",
+      shape=hexagon,
+      parent="base_link",
+      frame="wheel_left",
+      xyz="0.0,0.165,-0.02",
+      rpy="-1.5708,0.0,0.0",
+      axis="0,0,1",
+      joint_type="continuous",
+      radius="0.05",
+      width="0.03"
+    ];
+
+    wheel_right [
+      label="Right Wheel",
+      kind="motor",
+      shape=hexagon,
+      parent="base_link",
+      frame="wheel_right",
+      xyz="0.0,-0.165,-0.02",
+      rpy="-1.5708,0.0,0.0",
+      axis="0,0,1",
+      joint_type="continuous",
+      radius="0.05",
+      width="0.03"
+    ];
+  }
+
+  subgraph cluster_compute {
+    label="Compute Nodes";
+    style=dashed;
+
+    teleop [
+      label="Teleop",
+      kind="ros_node",
+      pkg="teleop_twist_keyboard",
+      exec="teleop_twist_keyboard"
+    ];
+
+    diff_drive_ctrl [
+      label="Diff Drive Controller",
+      kind="ros_node",
+      pkg="controller_manager",
+      exec="spawner",
+      controller_type="diff_drive_controller/DiffDriveController",
+      wheel_separation="0.33",
+      wheel_radius="0.05"
+    ];
+
+    ekf_odom [
+      label="EKF Odometry",
+      kind="ros_node",
+      pkg="robot_localization",
+      exec="ekf_node"
+    ];
+
+    slam [
+      label="SLAM Toolbox",
+      kind="ros_node",
+      pkg="slam_toolbox",
+      exec="async_slam_toolbox_node",
+      managed="true"
+    ];
+
+    vision_node [
+      label="Vision Node",
+      kind="ros_node",
+      pkg="image_proc",
+      exec="rectify_node",
+      managed="true"
+    ];
+  }
+
+  # Logical routing
+  teleop          -> diff_drive_ctrl [label="cmd_vel",  port="cmd_vel",  msg_type="geometry_msgs/msg/TwistStamped", qos="reliable"];
+  diff_drive_ctrl -> wheel_left      [label="velocity", port="velocity"];
+  diff_drive_ctrl -> wheel_right     [label="velocity", port="velocity"];
+  diff_drive_ctrl -> ekf_odom        [label="odom",     port="odom",     msg_type="nav_msgs/msg/Odometry", qos="reliable"];
+  imu_base        -> ekf_odom        [label="imu",      port="imu",      qos="sensor_data"];
+  ekf_odom        -> slam            [label="odom",     port="odom",     msg_type="nav_msgs/msg/Odometry", qos="reliable"];
+  lidar_front     -> slam            [label="scan",     port="scan",     qos="sensor_data"];
+  camera_front    -> vision_node     [label="image_raw", port="image_raw", qos="sensor_data"];
+}

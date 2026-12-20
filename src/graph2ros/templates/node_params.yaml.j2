@@ -1,0 +1,9 @@
+{{ node_name | yaml_key }}:
+  ros__parameters:
+{% if params %}
+{% for key, value in params.items() %}
+    {{ key | yaml_key }}: {{ value | yaml_value }}
+{% endfor %}
+{% else %}
+    {}
+{% endif %}

@@ -1,0 +1,455 @@
+"""Static ROS 2 artifact generator orchestrated with Jinja2 templates."""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, Template
+
+from .errors import GenerationError
+from .ir import NodeIR, RobotGraphIR
+from .validator import parse_spatial
+
+_TEMPLATE_DIR = Path(__file__).with_name("templates")
+_SAFE_YAML_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-/]*$")
+_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
+
+
+@dataclass
+class GenerationResult:
+    """Summary of generated static artifacts."""
+
+    output_dir: Path
+    files: list[Path] = field(default_factory=list)
+
+    @property
+    def manifest_path(self) -> Path:
+        return self.output_dir / "robot_manifest.json"
+
+
+def _json_scalar(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, default=str)
+
+
+def _yaml_value(value: Any) -> str:
+    return _json_scalar(value)
+
+
+def _yaml_key(value: Any) -> str:
+    text = str(value)
+    if _SAFE_YAML_KEY_RE.match(text) and text.lower() not in {"true", "false", "null", "yes", "no"}:
+        return text
+    return _json_scalar(text)
+
+
+def _pyrepr(value: Any) -> str:
+    return repr(value)
+
+
+def _environment() -> Environment:
+    env = Environment(
+        loader=FileSystemLoader(str(_TEMPLATE_DIR)),
+        autoescape=False,
+        trim_blocks=True,
+        lstrip_blocks=True,
+        keep_trailing_newline=True,
+        undefined=StrictUndefined,
+    )
+    env.filters["yaml_value"] = _yaml_value
+    env.filters["yaml_key"] = _yaml_key
+    env.filters["pyrepr"] = _pyrepr
+    return env
+
+
+def _load_template(env: Environment, name: str) -> Template:
+    try:
+        return env.get_template(name)
+    except Exception as exc:  # pragma: no cover - packaging invariant
+        raise GenerationError(f"Unable to load template {name}: {exc}") from exc
+
+
+def _vector(value: Any, *, node: NodeIR, field_name: str) -> tuple[float, float, float]:
+    try:
+        return parse_spatial(value, field_name=field_name)
+    except ValueError as exc:
+        raise GenerationError(f"Node '{node.name}': {exc}") from exc
+
+
+def _number(value: Any, *, node: NodeIR, field_name: str, default: float) -> float:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        raise GenerationError(f"Node '{node.name}' has invalid {field_name}: {value!r}")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise GenerationError(
+            f"Node '{node.name}' has invalid {field_name}: {value!r}"
+        ) from exc
+    if not math.isfinite(number):
+        raise GenerationError(f"Node '{node.name}' has non-finite {field_name}: {value!r}")
+    return number
+
+
+def _physical_nodes(graph: RobotGraphIR) -> list[NodeIR]:
+    return [node for node in graph.nodes if node.is_physical]
+
+
+def _link_context(node: NodeIR) -> dict[str, Any]:
+    mass = _number(
+        node.mass if node.mass is not None else (node.urdf.mass if node.urdf else None),
+        node=node,
+        field_name="mass",
+        default=1.0,
+    )
+    urdf = node.urdf
+    geometry_type = (urdf.geometry if urdf is not None and urdf.geometry else "box").lower()
+    if geometry_type == "cylinder":
+        radius = _number(
+            urdf.radius if urdf is not None else None,
+            node=node,
+            field_name="radius",
+            default=0.05,
+        )
+        length = _number(
+            urdf.length if urdf is not None else None,
+            node=node,
+            field_name="length",
+            default=0.04,
+        )
+        geometry: dict[str, Any] = {
+            "type": "cylinder",
+            "radius": radius,
+            "length": length,
+        }
+    else:
+        raw_size = urdf.size if urdf is not None and urdf.size is not None else node.box
+        if raw_size is None:
+            size = (0.1, 0.1, 0.1)
+        else:
+            size = _vector(raw_size, node=node, field_name="geometry size")
+        geometry = {"type": "box", "size": list(size)}
+
+    # Simple isotropic inertia approximation sufficient for generated xacro.
+    if geometry["type"] == "box":
+        sx, sy, sz = geometry["size"]
+        ixx = mass * (sy * sy + sz * sz) / 12.0
+        iyy = mass * (sx * sx + sz * sz) / 12.0
+        izz = mass * (sx * sx + sy * sy) / 12.0
+    else:
+        radius = geometry["radius"]
+        length = geometry["length"]
+        ixx = mass * (3.0 * radius * radius + length * length) / 12.0
+        iyy = ixx
+        izz = mass * radius * radius / 2.0
+    return {
+        "name": node.name,
+        "mass": round(mass, 6),
+        "ixx": round(max(ixx, 1e-6), 6),
+        "iyy": round(max(iyy, 1e-6), 6),
+        "izz": round(max(izz, 1e-6), 6),
+        "geometry": geometry,
+    }
+
+
+def _ros2_control_context(node: NodeIR) -> dict[str, Any]:
+    spec = node.ros2_control
+    if spec is None:
+        return {
+            "name": node.name,
+            "hardware_plugin": "mock_components/GenericSystem",
+            "command_interfaces": ["velocity"],
+            "state_interfaces": ["position", "velocity"],
+        }
+    return {
+        "name": node.name,
+        "hardware_plugin": spec.hardware_plugin,
+        "command_interfaces": list(spec.command_interfaces),
+        "state_interfaces": list(spec.state_interfaces),
+    }
+
+
+def _urdf_context(graph: RobotGraphIR) -> dict[str, Any]:
+    physical = _physical_nodes(graph)
+    link_names = {node.name for node in physical}
+    links = [_link_context(node) for node in physical]
+    joints: list[dict[str, Any]] = []
+    for node in physical:
+        if node.parent is None:
+            continue
+        if node.parent not in link_names:
+            raise GenerationError(
+                f"Node '{node.name}' has parent '{node.parent}' which is not a physical link"
+            )
+        joint_type = (node.urdf.joint_type if node.urdf is not None else "fixed") or "fixed"
+        xyz = _vector(node.xyz, node=node, field_name="xyz")
+        rpy = _vector(node.rpy, node=node, field_name="rpy")
+        axis = _vector(node.axis, node=node, field_name="axis")
+        joints.append(
+            {
+                "name": f"{node.name}_joint",
+                "parent": node.parent,
+                "child": node.name,
+                "type": joint_type,
+                "xyz": list(xyz),
+                "rpy": list(rpy),
+                "axis": list(axis),
+            }
+        )
+    controls = [
+        _ros2_control_context(node)
+        for node in graph.nodes
+        if node.ros2_control is not None
+    ]
+    return {"robot_name": graph.name, "links": links, "joints": joints, "ros2_control": controls}
+
+
+def render_urdf(graph: RobotGraphIR) -> str:
+    """Render ``robot.urdf.xacro`` content for a graph."""
+    env = _environment()
+    template = _load_template(env, "robot.urdf.xacro.j2")
+    return template.render(**_urdf_context(graph))
+
+
+def _controller_name(node: NodeIR, controller_type: str) -> str:
+    if "diff_drive_controller" in controller_type or "diff_drive" in node.name:
+        return "diff_drive_controller"
+    return node.name
+
+
+def _wheel_positions(graph: RobotGraphIR, controller: NodeIR, motors: list[NodeIR]) -> list[NodeIR]:
+    targets = [
+        edge.target
+        for edge in graph.edges
+        if edge.kind == "control" and edge.source == controller.name
+    ]
+    target_set = set(targets)
+    ordered = [motor for motor in motors if motor.name in target_set]
+    return ordered
+
+
+def _controller_context(graph: RobotGraphIR) -> dict[str, Any]:
+    motors = [
+        node
+        for node in graph.nodes
+        if node.kind == "motor"
+        or node.category == "actuator"
+        or node.ros2_control is not None
+    ]
+    manager_controllers: list[dict[str, str]] = []
+    controller_params: list[dict[str, Any]] = []
+    spawners: list[dict[str, str]] = []
+
+    if motors:
+        manager_controllers.append(
+            {
+                "name": "joint_state_broadcaster",
+                "type": "joint_state_broadcaster/JointStateBroadcaster",
+            }
+        )
+        controller_params.append({"name": "joint_state_broadcaster", "params": {}})
+        spawners.append({"name": "joint_state_broadcaster"})
+
+    for node in graph.nodes:
+        controller_type_raw = node.params.get(
+            "controller_type", node.props.get("controller_type")
+        )
+        if controller_type_raw is None:
+            continue
+        controller_type = str(controller_type_raw)
+        controller_name = _controller_name(node, controller_type)
+        params = {
+            key: value
+            for key, value in node.params.items()
+            if key != "controller_type"
+        }
+        controller_motors = _wheel_positions(graph, node, motors)
+        if "diff_drive_controller" in controller_type:
+            left_wheels = [
+                motor for motor in controller_motors if "left" in motor.name.lower()
+            ]
+            right_wheels = [
+                motor for motor in controller_motors if "right" in motor.name.lower()
+            ]
+            if not left_wheels and not right_wheels and controller_motors:
+                sorted_motors = sorted(controller_motors, key=lambda item: item.name)
+                left_wheels = sorted_motors[:1]
+                right_wheels = sorted_motors[1:2]
+            elif controller_motors:
+                assigned = {motor.name for motor in left_wheels + right_wheels}
+                remaining = [m for m in controller_motors if m.name not in assigned]
+                if remaining:
+                    if len(left_wheels) <= len(right_wheels):
+                        left_wheels.extend(remaining)
+                    else:
+                        right_wheels.extend(remaining)
+
+            params.setdefault("left_wheel_names", [motor.name for motor in left_wheels])
+            params.setdefault("right_wheel_names", [motor.name for motor in right_wheels])
+            if "wheel_separation" not in params:
+                if len(left_wheels) == 1 and len(right_wheels) == 1:
+                    left_y = _vector(
+                        left_wheels[0].xyz, node=left_wheels[0], field_name="xyz"
+                    )[1]
+                    right_y = _vector(
+                        right_wheels[0].xyz, node=right_wheels[0], field_name="xyz"
+                    )[1]
+                    params["wheel_separation"] = round(abs(left_y - right_y), 6)
+                else:
+                    params["wheel_separation"] = 0.0
+            if "wheel_radius" not in params:
+                candidates = left_wheels or right_wheels or controller_motors or motors
+                wheel: NodeIR | None = candidates[0] if candidates else None
+                if wheel is not None and wheel.urdf is not None and wheel.urdf.radius is not None:
+                    params["wheel_radius"] = _number(
+                        wheel.urdf.radius,
+                        node=wheel,
+                        field_name="radius",
+                        default=0.05,
+                    )
+                else:
+                    params["wheel_radius"] = 0.05
+        manager_controllers.append({"name": controller_name, "type": controller_type})
+        controller_params.append({"name": controller_name, "params": params})
+        spawners.append({"name": controller_name})
+
+    has_control = bool(motors or manager_controllers)
+    return {
+        "update_rate": 100,
+        "manager_controllers": manager_controllers,
+        "controller_params": controller_params,
+        "spawners": spawners,
+        "has_control": has_control,
+    }
+
+
+def render_controllers_yaml(graph: RobotGraphIR) -> str:
+    """Render ``controllers.yaml`` content for a graph."""
+    env = _environment()
+    template = _load_template(env, "controllers.yaml.j2")
+    return template.render(**_controller_context(graph))
+
+
+def _safe_filename(name: str) -> str:
+    return _SAFE_FILENAME_RE.sub("_", name)
+
+
+def _params_nodes(graph: RobotGraphIR) -> list[NodeIR]:
+    return [
+        node
+        for node in graph.nodes
+        if node.executable is not None or node.pkg is not None or node.params
+    ]
+
+
+def render_node_params(graph: RobotGraphIR) -> dict[str, str]:
+    """Render per-node parameter YAML files keyed by relative output filename."""
+    env = _environment()
+    template = _load_template(env, "node_params.yaml.j2")
+    result: dict[str, str] = {}
+    for node in _params_nodes(graph):
+        filename = f"params/{_safe_filename(node.name)}.yaml"
+        result[filename] = template.render(node_name=node.name, params=node.params)
+    return result
+
+
+def _node_remappings(graph: RobotGraphIR, node: NodeIR) -> list[list[str]]:
+    remappings: set[tuple[str, str]] = set()
+    for edge in graph.edges:
+        if edge.kind != "topic" or not edge.topic:
+            continue
+        if edge.source == node.name:
+            from_topic = edge.source_port or edge.port or edge.topic.lstrip("/")
+            remappings.add((str(from_topic), edge.topic))
+        if edge.target == node.name:
+            from_topic = edge.target_port or edge.port or edge.topic.lstrip("/")
+            remappings.add((str(from_topic), edge.topic))
+    return [list(item) for item in sorted(remappings)]
+
+
+def _launch_context(graph: RobotGraphIR) -> dict[str, Any]:
+    controller_ctx = _controller_context(graph)
+    params_files = set(render_node_params(graph))
+    nodes: list[dict[str, Any]] = []
+    for node in graph.nodes:
+        if not node.pkg or not node.executable:
+            continue
+        # controller_manager spawner nodes are represented by explicit spawner
+        # actions generated from the controller context below.
+        if node.pkg == "controller_manager" and node.executable == "spawner":
+            continue
+        params_file = f"params/{_safe_filename(node.name)}.yaml"
+        if params_file not in params_files:
+            params_file = ""
+        nodes.append(
+            {
+                "name": node.name,
+                "package": node.pkg,
+                "executable": node.executable,
+                "params_file": params_file,
+                "remappings": _node_remappings(graph, node),
+                "managed": node.managed,
+            }
+        )
+    return {
+        "robot_name": graph.name,
+        "nodes": nodes,
+        "spawners": controller_ctx["spawners"],
+        "has_control": controller_ctx["has_control"],
+    }
+
+
+def render_launch_py(graph: RobotGraphIR) -> str:
+    """Render ``robot.launch.py`` content for a graph."""
+    env = _environment()
+    template = _load_template(env, "robot.launch.py.j2")
+    return template.render(**_launch_context(graph))
+
+
+def generate_artifacts(graph: RobotGraphIR, out_dir: str | Path) -> GenerationResult:
+    """Generate all static ROS 2 artifacts into ``out_dir``."""
+    output_dir = Path(out_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    result = GenerationResult(output_dir=output_dir)
+
+    manifest = graph.model_dump(mode="json")
+    manifest_text = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+    manifest_path = output_dir / "robot_manifest.json"
+    manifest_path.write_text(manifest_text, encoding="utf-8")
+    result.files.append(manifest_path)
+
+    urdf_path = output_dir / "robot.urdf.xacro"
+    urdf_path.write_text(render_urdf(graph), encoding="utf-8")
+    result.files.append(urdf_path)
+
+    controllers_path = output_dir / "controllers.yaml"
+    controllers_text = render_controllers_yaml(graph)
+    # Validate our YAML emission before writing so malformed output fails loudly.
+    try:
+        yaml.safe_load(controllers_text)
+    except yaml.YAMLError as exc:  # pragma: no cover - template invariant
+        raise GenerationError(f"Generated controllers.yaml is invalid YAML: {exc}") from exc
+    controllers_path.write_text(controllers_text, encoding="utf-8")
+    result.files.append(controllers_path)
+
+    for relative_path, content in sorted(render_node_params(graph).items()):
+        path = output_dir / relative_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            yaml.safe_load(content)
+        except yaml.YAMLError as exc:  # pragma: no cover - template invariant
+            raise GenerationError(f"Generated {relative_path} is invalid YAML: {exc}") from exc
+        path.write_text(content, encoding="utf-8")
+        result.files.append(path)
+
+    launch_path = output_dir / "robot.launch.py"
+    launch_path.write_text(render_launch_py(graph), encoding="utf-8")
+    result.files.append(launch_path)
+
+    return result
