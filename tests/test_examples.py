@@ -118,6 +118,7 @@ def test_example_validates_builds_and_diff_is_noop(example_dir: Path, tmp_path: 
     [
         "ros2_control_diffbot",
         "turtlebot3_waffle_pi",
+        "unitree_g1",
         "ur5e",
     ],
 )

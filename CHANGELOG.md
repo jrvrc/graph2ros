@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Unitree G1 23-DoF humanoid example (`examples/unitree_g1`) validated against
+  `unitree_ros` `g1_23dof_mode_10.urdf`, with rendered robot PNG and DOT graph SVG.
+
 ## [0.1.0] - 2026-12-20
 
 Initial public release.

@@ -1,0 +1,676 @@
+// Unitree G1 23-DoF humanoid (mode_machine 10).
+// Reference: unitree_ros/robots/g1_description/g1_23dof_mode_10.urdf
+// (BSD-3-Clause). Link masses and TF transforms match upstream; upstream STL
+// visuals are approximated by primitive boxes sized from mesh bounds.
+digraph unitree_g1 {
+  graph [bgcolor="white", rankdir=LR, pad="0.2", nodesep="0.22", ranksep="0.32", fontname="Helvetica"];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
+  edge  [fontname="Helvetica", fontsize=9, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
+
+  subgraph cluster_body {
+    label="Chassis, torso, head & sensor frames";
+    style="rounded,dashed";
+    color="#94a3b8";
+    fontcolor="#334155";
+    fontname="Helvetica";
+    fontsize=11;
+
+    pelvis [
+      label="pelvis\nfloating-base root frame\nbox 0.133 × 0.142 × 0.154 m\nmass 3.813 kg",
+      kind="link",
+      frame="pelvis",
+      box="0.133,0.142,0.154",
+      mass="3.813",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    torso_link [
+      label="torso_link\nwaist_yaw_joint • axis Z\n-2.618..2.618 rad • 88 Nm • 32 rad/s\nmass 6.78 kg",
+      kind="g1_joint",
+      parent="pelvis",
+      frame="torso_link",
+      joint_name="waist_yaw_joint",
+      xyz="-0.0039635,0,0.044",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="revolute",
+      lower="-2.618",
+      upper="2.618",
+      effort="88",
+      velocity="32",
+      box="0.150,0.215,0.356",
+      mass="6.78",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    logo_link [
+      label="logo_link\nfixed • logo_joint\nbox 0.149 × 0.149 × 0.029 m\nmass 0.001 kg",
+      kind="link",
+      parent="torso_link",
+      frame="logo_link",
+      joint_name="logo_joint",
+      xyz="0.0039635,0,-0.044",
+      box="0.149,0.149,0.029",
+      mass="0.001",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    head_link [
+      label="head_link\nfixed • head_joint\nbox 0.140 × 0.156 × 0.206 m\nmass 1.036 kg",
+      kind="link",
+      parent="torso_link",
+      frame="head_link",
+      joint_name="head_joint",
+      xyz="0.0039635,0,-0.044",
+      box="0.140,0.156,0.206",
+      mass="1.036",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    imu_in_torso [
+      label="imu_in_torso\nfixed • imu_in_torso_joint\ntorso IMU frame",
+      kind="link",
+      parent="torso_link",
+      frame="imu_in_torso",
+      joint_name="imu_in_torso_joint",
+      xyz="-0.03959,-0.00224,0.14792",
+      geometry="none",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    imu_in_pelvis [
+      label="imu_in_pelvis\nfixed • imu_in_pelvis_joint\npelvis IMU frame",
+      kind="link",
+      parent="pelvis",
+      frame="imu_in_pelvis",
+      joint_name="imu_in_pelvis_joint",
+      xyz="0.04525,0,-0.08339",
+      geometry="none",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    d435_link [
+      label="d435_link\nfixed • d435_joint\nRealSense D435 frame",
+      kind="link",
+      parent="torso_link",
+      frame="d435_link",
+      joint_name="d435_joint",
+      rpy="0,0.8307767239493009,0",
+      xyz="0.0576235,0.01753,0.42987",
+      geometry="none",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    mid360_link [
+      label="mid360_link\nfixed • mid360_joint\nLivox MID360 frame",
+      kind="link",
+      parent="torso_link",
+      frame="mid360_link",
+      joint_name="mid360_joint",
+      rpy="3.141592653589793,0.05112069379091391,0",
+      xyz="0.0002835,0.00003,0.428434",
+      geometry="none",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+  }
+
+  subgraph cluster_left_leg {
+    label="Left leg (6-DoF)";
+    style="rounded,dashed";
+    color="#fdba74";
+    fontcolor="#9a3412";
+    fontname="Helvetica";
+    fontsize=11;
+
+    left_hip_pitch_link [
+      label="left_hip_pitch_link\nleft_hip_pitch_joint • axis Y\n-2.5307..2.8798 rad • 139 Nm • 20 rad/s\nmass 1.35 kg",
+      kind="g1_joint",
+      parent="pelvis",
+      frame="left_hip_pitch_link",
+      joint_name="left_hip_pitch_joint",
+      xyz="0,0.064452,-0.1027",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-2.5307",
+      upper="2.8798",
+      effort="139",
+      velocity="20",
+      box="0.083,0.099,0.117",
+      mass="1.35",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    left_hip_roll_link [
+      label="left_hip_roll_link\nleft_hip_roll_joint • axis X\n-0.5236..2.9671 rad • 139 Nm • 20 rad/s\nmass 1.52 kg",
+      kind="g1_joint",
+      parent="left_hip_pitch_link",
+      frame="left_hip_roll_link",
+      joint_name="left_hip_roll_joint",
+      xyz="0,0.052,-0.030465",
+      rpy="0,-0.1749,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-0.5236",
+      upper="2.9671",
+      effort="139",
+      velocity="20",
+      box="0.106,0.098,0.171",
+      mass="1.52",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    left_hip_yaw_link [
+      label="left_hip_yaw_link\nleft_hip_yaw_joint • axis Z\n-2.7576..2.7576 rad • 88 Nm • 32 rad/s\nmass 1.702 kg",
+      kind="g1_joint",
+      parent="left_hip_roll_link",
+      frame="left_hip_yaw_link",
+      joint_name="left_hip_yaw_joint",
+      xyz="0.025001,0,-0.12412",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="revolute",
+      lower="-2.7576",
+      upper="2.7576",
+      effort="88",
+      velocity="32",
+      box="0.180,0.089,0.226",
+      mass="1.702",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    left_knee_link [
+      label="left_knee_link\nleft_knee_joint • axis Y\n-0.087267..2.8798 rad • 139 Nm • 20 rad/s\nmass 1.932 kg",
+      kind="g1_joint",
+      parent="left_hip_yaw_link",
+      frame="left_knee_link",
+      joint_name="left_knee_joint",
+      xyz="-0.078273,0.0021489,-0.17734",
+      rpy="0,0.1749,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-0.087267",
+      upper="2.8798",
+      effort="139",
+      velocity="20",
+      box="0.104,0.072,0.355",
+      mass="1.932",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    left_ankle_pitch_link [
+      label="left_ankle_pitch_link\nleft_ankle_pitch_joint • axis Y\n-0.87267..0.5236 rad • 35 Nm • 30 rad/s\nmass 0.074 kg",
+      kind="g1_joint",
+      parent="left_knee_link",
+      frame="left_ankle_pitch_link",
+      joint_name="left_ankle_pitch_joint",
+      xyz="0,-9.4445E-05,-0.30001",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-0.87267",
+      upper="0.5236",
+      effort="35",
+      velocity="30",
+      box="0.036,0.013,0.037",
+      mass="0.074",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    left_ankle_roll_link [
+      label="left_ankle_roll_link\nleft_ankle_roll_joint • axis X\n-0.2618..0.2618 rad • 35 Nm • 30 rad/s\nmass 0.608 kg",
+      kind="g1_joint",
+      parent="left_ankle_pitch_link",
+      frame="left_ankle_roll_link",
+      joint_name="left_ankle_roll_joint",
+      xyz="0,0,-0.017558",
+      rpy="0,0,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-0.2618",
+      upper="0.2618",
+      effort="35",
+      velocity="30",
+      box="0.208,0.076,0.059",
+      mass="0.608",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+  }
+
+  subgraph cluster_right_leg {
+    label="Right leg (6-DoF)";
+    style="rounded,dashed";
+    color="#fdba74";
+    fontcolor="#9a3412";
+    fontname="Helvetica";
+    fontsize=11;
+
+    right_hip_pitch_link [
+      label="right_hip_pitch_link\nright_hip_pitch_joint • axis Y\n-2.5307..2.8798 rad • 139 Nm • 20 rad/s\nmass 1.35 kg",
+      kind="g1_joint",
+      parent="pelvis",
+      frame="right_hip_pitch_link",
+      joint_name="right_hip_pitch_joint",
+      xyz="0,-0.064452,-0.1027",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-2.5307",
+      upper="2.8798",
+      effort="139",
+      velocity="20",
+      box="0.083,0.099,0.117",
+      mass="1.35",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    right_hip_roll_link [
+      label="right_hip_roll_link\nright_hip_roll_joint • axis X\n-2.9671..0.5236 rad • 139 Nm • 20 rad/s\nmass 1.52 kg",
+      kind="g1_joint",
+      parent="right_hip_pitch_link",
+      frame="right_hip_roll_link",
+      joint_name="right_hip_roll_joint",
+      xyz="0,-0.052,-0.030465",
+      rpy="0,-0.1749,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-2.9671",
+      upper="0.5236",
+      effort="139",
+      velocity="20",
+      box="0.106,0.098,0.171",
+      mass="1.52",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    right_hip_yaw_link [
+      label="right_hip_yaw_link\nright_hip_yaw_joint • axis Z\n-2.7576..2.7576 rad • 88 Nm • 32 rad/s\nmass 1.702 kg",
+      kind="g1_joint",
+      parent="right_hip_roll_link",
+      frame="right_hip_yaw_link",
+      joint_name="right_hip_yaw_joint",
+      xyz="0.025001,0,-0.12412",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="revolute",
+      lower="-2.7576",
+      upper="2.7576",
+      effort="88",
+      velocity="32",
+      box="0.180,0.089,0.226",
+      mass="1.702",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    right_knee_link [
+      label="right_knee_link\nright_knee_joint • axis Y\n-0.087267..2.8798 rad • 139 Nm • 20 rad/s\nmass 1.932 kg",
+      kind="g1_joint",
+      parent="right_hip_yaw_link",
+      frame="right_knee_link",
+      joint_name="right_knee_joint",
+      xyz="-0.078273,-0.0021489,-0.17734",
+      rpy="0,0.1749,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-0.087267",
+      upper="2.8798",
+      effort="139",
+      velocity="20",
+      box="0.104,0.072,0.355",
+      mass="1.932",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    right_ankle_pitch_link [
+      label="right_ankle_pitch_link\nright_ankle_pitch_joint • axis Y\n-0.87267..0.5236 rad • 35 Nm • 30 rad/s\nmass 0.074 kg",
+      kind="g1_joint",
+      parent="right_knee_link",
+      frame="right_ankle_pitch_link",
+      joint_name="right_ankle_pitch_joint",
+      xyz="0,9.4445E-05,-0.30001",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-0.87267",
+      upper="0.5236",
+      effort="35",
+      velocity="30",
+      box="0.036,0.013,0.037",
+      mass="0.074",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    right_ankle_roll_link [
+      label="right_ankle_roll_link\nright_ankle_roll_joint • axis X\n-0.2618..0.2618 rad • 35 Nm • 30 rad/s\nmass 0.608 kg",
+      kind="g1_joint",
+      parent="right_ankle_pitch_link",
+      frame="right_ankle_roll_link",
+      joint_name="right_ankle_roll_joint",
+      xyz="0,0,-0.017558",
+      rpy="0,0,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-0.2618",
+      upper="0.2618",
+      effort="35",
+      velocity="30",
+      box="0.208,0.076,0.059",
+      mass="0.608",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+  }
+
+  subgraph cluster_left_arm {
+    label="Left arm (5-DoF)";
+    style="rounded,dashed";
+    color="#86efac";
+    fontcolor="#166534";
+    fontname="Helvetica";
+    fontsize=11;
+
+    left_shoulder_pitch_link [
+      label="left_shoulder_pitch_link\nleft_shoulder_pitch_joint • axis Y\n-3.0892..2.6704 rad • 25 Nm • 37 rad/s\nmass 0.718 kg",
+      kind="g1_joint",
+      parent="torso_link",
+      frame="left_shoulder_pitch_link",
+      joint_name="left_shoulder_pitch_joint",
+      xyz="0.0039563,0.10022,0.24778",
+      rpy="0.27931,5.4949E-05,-0.00019159",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-3.0892",
+      upper="2.6704",
+      effort="25",
+      velocity="37",
+      box="0.062,0.074,0.090",
+      mass="0.718",
+      fillcolor="#dcfce7",
+      color="#16a34a"
+    ];
+
+    left_shoulder_roll_link [
+      label="left_shoulder_roll_link\nleft_shoulder_roll_joint • axis X\n-1.5882..2.2515 rad • 25 Nm • 37 rad/s\nmass 0.643 kg",
+      kind="g1_joint",
+      parent="left_shoulder_pitch_link",
+      frame="left_shoulder_roll_link",
+      joint_name="left_shoulder_roll_joint",
+      xyz="0,0.038,-0.013831",
+      rpy="-0.27925,0,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-1.5882",
+      upper="2.2515",
+      effort="25",
+      velocity="37",
+      box="0.081,0.073,0.137",
+      mass="0.643",
+      fillcolor="#dcfce7",
+      color="#16a34a"
+    ];
+
+    left_shoulder_yaw_link [
+      label="left_shoulder_yaw_link\nleft_shoulder_yaw_joint • axis Z\n-2.618..2.618 rad • 25 Nm • 37 rad/s\nmass 0.734 kg",
+      kind="g1_joint",
+      parent="left_shoulder_roll_link",
+      frame="left_shoulder_yaw_link",
+      joint_name="left_shoulder_yaw_joint",
+      xyz="0,0.00624,-0.1032",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="revolute",
+      lower="-2.618",
+      upper="2.618",
+      effort="25",
+      velocity="37",
+      box="0.081,0.075,0.145",
+      mass="0.734",
+      fillcolor="#dcfce7",
+      color="#16a34a"
+    ];
+
+    left_elbow_link [
+      label="left_elbow_link\nleft_elbow_joint • axis Y\n-1.0472..2.0944 rad • 25 Nm • 37 rad/s\nmass 0.6 kg",
+      kind="g1_joint",
+      parent="left_shoulder_yaw_link",
+      frame="left_elbow_link",
+      joint_name="left_elbow_joint",
+      xyz="0.015783,0,-0.080518",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-1.0472",
+      upper="2.0944",
+      effort="25",
+      velocity="37",
+      box="0.130,0.066,0.075",
+      mass="0.6",
+      fillcolor="#dcfce7",
+      color="#16a34a"
+    ];
+
+    left_wrist_roll_rubber_hand [
+      label="left_wrist_roll_rubber_hand\nleft_wrist_roll_joint • axis X\n-1.97222..1.97222 rad • 25 Nm • 37 rad/s\nmass 0.356929 kg",
+      kind="g1_joint",
+      parent="left_elbow_link",
+      frame="left_wrist_roll_rubber_hand",
+      joint_name="left_wrist_roll_joint",
+      xyz="0.100,0.00188791,-0.010",
+      rpy="0,0,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-1.972222054",
+      upper="1.972222054",
+      effort="25",
+      velocity="37",
+      box="0.253,0.072,0.106",
+      mass="0.35692864",
+      fillcolor="#dcfce7",
+      color="#16a34a"
+    ];
+  }
+
+  subgraph cluster_right_arm {
+    label="Right arm (5-DoF)";
+    style="rounded,dashed";
+    color="#86efac";
+    fontcolor="#166534";
+    fontname="Helvetica";
+    fontsize=11;
+
+    right_shoulder_pitch_link [
+      label="right_shoulder_pitch_link\nright_shoulder_pitch_joint • axis Y\n-3.0892..2.6704 rad • 25 Nm • 37 rad/s\nmass 0.718 kg",
+      kind="g1_joint",
+      parent="torso_link",
+      frame="right_shoulder_pitch_link",
+      joint_name="right_shoulder_pitch_joint",
+      xyz="0.0039563,-0.10021,0.24778",
+      rpy="-0.27931,5.4949E-05,0.00019159",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-3.0892",
+      upper="2.6704",
+      effort="25",
+      velocity="37",
+      box="0.062,0.074,0.090",
+      mass="0.718",
+      fillcolor="#dcfce7",
+      color="#16a34a"
+    ];
+
+    right_shoulder_roll_link [
+      label="right_shoulder_roll_link\nright_shoulder_roll_joint • axis X\n-2.2515..1.5882 rad • 25 Nm • 37 rad/s\nmass 0.643 kg",
+      kind="g1_joint",
+      parent="right_shoulder_pitch_link",
+      frame="right_shoulder_roll_link",
+      joint_name="right_shoulder_roll_joint",
+      xyz="0,-0.038,-0.013831",
+      rpy="0.27925,0,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-2.2515",
+      upper="1.5882",
+      effort="25",
+      velocity="37",
+      box="0.081,0.073,0.137",
+      mass="0.643",
+      fillcolor="#dcfce7",
+      color="#16a34a"
+    ];
+
+    right_shoulder_yaw_link [
+      label="right_shoulder_yaw_link\nright_shoulder_yaw_joint • axis Z\n-2.618..2.618 rad • 25 Nm • 37 rad/s\nmass 0.734 kg",
+      kind="g1_joint",
+      parent="right_shoulder_roll_link",
+      frame="right_shoulder_yaw_link",
+      joint_name="right_shoulder_yaw_joint",
+      xyz="0,-0.00624,-0.1032",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="revolute",
+      lower="-2.618",
+      upper="2.618",
+      effort="25",
+      velocity="37",
+      box="0.081,0.075,0.145",
+      mass="0.734",
+      fillcolor="#dcfce7",
+      color="#16a34a"
+    ];
+
+    right_elbow_link [
+      label="right_elbow_link\nright_elbow_joint • axis Y\n-1.0472..2.0944 rad • 25 Nm • 37 rad/s\nmass 0.6 kg",
+      kind="g1_joint",
+      parent="right_shoulder_yaw_link",
+      frame="right_elbow_link",
+      joint_name="right_elbow_joint",
+      xyz="0.015783,0,-0.080518",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-1.0472",
+      upper="2.0944",
+      effort="25",
+      velocity="37",
+      box="0.130,0.066,0.075",
+      mass="0.6",
+      fillcolor="#dcfce7",
+      color="#16a34a"
+    ];
+
+    right_wrist_roll_rubber_hand [
+      label="right_wrist_roll_rubber_hand\nright_wrist_roll_joint • axis X\n-1.97222..1.97222 rad • 25 Nm • 37 rad/s\nmass 0.356929 kg",
+      kind="g1_joint",
+      parent="right_elbow_link",
+      frame="right_wrist_roll_rubber_hand",
+      joint_name="right_wrist_roll_joint",
+      xyz="0.100,-0.00188791,-0.010",
+      rpy="0,0,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-1.972222054",
+      upper="1.972222054",
+      effort="25",
+      velocity="37",
+      box="0.253,0.072,0.106",
+      mass="0.35692864",
+      fillcolor="#dcfce7",
+      color="#16a34a"
+    ];
+  }
+
+  subgraph cluster_control {
+    label="Control\n(ros2_control mock hardware)";
+    style="rounded,dashed";
+    color="#c4b5fd";
+    fontcolor="#5b21b6";
+    fontname="Helvetica";
+    fontsize=11;
+
+    g1_controller [
+      label="g1_controller\njoint_trajectory_controller\ncommand: position\nstate: position + velocity",
+      kind="ros_node",
+      pkg="controller_manager",
+      exec="spawner",
+      controller_type="joint_trajectory_controller/JointTrajectoryController",
+      controller_name="g1_controller",
+      fillcolor="#ede9fe",
+      color="#7c3aed"
+    ];
+  }
+
+  // Kinematic / TF tree (visual only; not DDS routing)
+  pelvis -> left_hip_pitch_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  left_hip_pitch_link -> left_hip_roll_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  left_hip_roll_link -> left_hip_yaw_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  left_hip_yaw_link -> left_knee_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  left_knee_link -> left_ankle_pitch_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  left_ankle_pitch_link -> left_ankle_roll_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  pelvis -> right_hip_pitch_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  right_hip_pitch_link -> right_hip_roll_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  right_hip_roll_link -> right_hip_yaw_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  right_hip_yaw_link -> right_knee_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  right_knee_link -> right_ankle_pitch_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  right_ankle_pitch_link -> right_ankle_roll_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  pelvis -> torso_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  torso_link -> logo_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  torso_link -> head_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  torso_link -> imu_in_torso [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  pelvis -> imu_in_pelvis [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  torso_link -> d435_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  torso_link -> mid360_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  torso_link -> left_shoulder_pitch_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  left_shoulder_pitch_link -> left_shoulder_roll_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  left_shoulder_roll_link -> left_shoulder_yaw_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  left_shoulder_yaw_link -> left_elbow_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  left_elbow_link -> left_wrist_roll_rubber_hand [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  torso_link -> right_shoulder_pitch_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  right_shoulder_pitch_link -> right_shoulder_roll_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  right_shoulder_roll_link -> right_shoulder_yaw_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  right_shoulder_yaw_link -> right_elbow_link [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  right_elbow_link -> right_wrist_roll_rubber_hand [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+
+  // Joint command interfaces (position command, position + velocity state feedback)
+  g1_controller -> left_hip_pitch_link [label="position", port="position"];
+  g1_controller -> left_hip_roll_link [label="position", port="position"];
+  g1_controller -> left_hip_yaw_link [label="position", port="position"];
+  g1_controller -> left_knee_link [label="position", port="position"];
+  g1_controller -> left_ankle_pitch_link [label="position", port="position"];
+  g1_controller -> left_ankle_roll_link [label="position", port="position"];
+  g1_controller -> right_hip_pitch_link [label="position", port="position"];
+  g1_controller -> right_hip_roll_link [label="position", port="position"];
+  g1_controller -> right_hip_yaw_link [label="position", port="position"];
+  g1_controller -> right_knee_link [label="position", port="position"];
+  g1_controller -> right_ankle_pitch_link [label="position", port="position"];
+  g1_controller -> right_ankle_roll_link [label="position", port="position"];
+  g1_controller -> torso_link [label="position", port="position"];
+  g1_controller -> left_shoulder_pitch_link [label="position", port="position"];
+  g1_controller -> left_shoulder_roll_link [label="position", port="position"];
+  g1_controller -> left_shoulder_yaw_link [label="position", port="position"];
+  g1_controller -> left_elbow_link [label="position", port="position"];
+  g1_controller -> left_wrist_roll_rubber_hand [label="position", port="position"];
+  g1_controller -> right_shoulder_pitch_link [label="position", port="position"];
+  g1_controller -> right_shoulder_roll_link [label="position", port="position"];
+  g1_controller -> right_shoulder_yaw_link [label="position", port="position"];
+  g1_controller -> right_elbow_link [label="position", port="position"];
+  g1_controller -> right_wrist_roll_rubber_hand [label="position", port="position"];
+}
