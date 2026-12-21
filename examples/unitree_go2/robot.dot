@@ -1,0 +1,763 @@
+// Unitree Go2 quadruped (go2_description.urdf).
+// Reference: unitree_ros/robots/go2_description/urdf/go2_description.urdf
+// (BSD-3-Clause). Link masses and TF transforms match upstream; upstream
+// visual DAE meshes are approximated by primitive boxes sized from mesh bounds.
+digraph unitree_go2 {
+  graph [bgcolor="white", rankdir=LR, pad="0.2", nodesep="0.20", ranksep="0.28", fontname="Helvetica"];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=9, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
+  edge  [fontname="Helvetica", fontsize=8, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
+
+  subgraph cluster_body {
+    label="Chassis, head & sensor frames";
+    style="rounded,dashed";
+    color="#94a3b8";
+    fontcolor="#334155";
+    fontname="Helvetica";
+    fontsize=11;
+
+    base [
+      label="base\nfloating-base root • mesh base.dae\n6.921 kg • box 0.460 × 0.194 × 0.186 m",
+      kind="link",
+      frame="base",
+      box="0.460,0.194,0.186",
+      mass="6.921",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    Head_upper [
+      label="Head_upper\nfixed • Head_upper_joint\nmass 0.001 kg • collision-only shell",
+      kind="link",
+      parent="base",
+      frame="Head_upper",
+      joint_name="Head_upper_joint",
+      xyz="0.285,0,0.01",
+      geometry="none",
+      mass="0.001",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    Head_lower [
+      label="Head_lower\nfixed • Head_lower_joint\nmass 0.001 kg • collision-only shell",
+      kind="link",
+      parent="Head_upper",
+      frame="Head_lower",
+      joint_name="Head_lower_joint",
+      xyz="0.008,0,-0.07",
+      geometry="none",
+      mass="0.001",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    imu [
+      label="imu\nfixed • imu_joint\nmass 0 kg",
+      kind="link",
+      parent="base",
+      frame="imu",
+      joint_name="imu_joint",
+      xyz="-0.02557,0,0.04232",
+      geometry="none",
+      mass="0",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    radar [
+      label="radar\nfixed • radar_joint\nmass 0 kg",
+      kind="link",
+      parent="base",
+      frame="radar",
+      joint_name="radar_joint",
+      xyz="0.28945,0,-0.046825",
+      rpy="0,2.8782,0",
+      geometry="none",
+      mass="0",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    front_camera [
+      label="front_camera\nfixed • front_camera_joint\ncamera frame • geometry-free",
+      kind="link",
+      parent="base",
+      frame="front_camera",
+      joint_name="front_camera_joint",
+      xyz="0.32715,-0.00003,0.04297",
+      geometry="none",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+  }
+
+  subgraph cluster_fl_leg {
+    label="Front-left leg (3-DoF)";
+    style="rounded,dashed";
+    color="#fdba74";
+    fontcolor="#9a3412";
+    fontname="Helvetica";
+    fontsize=11;
+
+    FL_hip [
+      label="FL_hip\nFL_hip_joint • axis 1 0 0\n-1.0472..1.0472 rad • 23.7 Nm • 30.1 rad/s\nmass 0.678 kg",
+      kind="go2_joint",
+      parent="base",
+      frame="FL_hip",
+      joint_name="FL_hip_joint",
+      xyz="0.1934,0.0465,0",
+      rpy="0,0,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-1.0472",
+      upper="1.0472",
+      effort="23.7",
+      velocity="30.1",
+      box="0.118,0.076,0.099",
+      mass="0.678",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FL_hip_rotor [
+      label="FL_hip_rotor\nfixed • FL_hip_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="base",
+      frame="FL_hip_rotor",
+      joint_name="FL_hip_rotor_joint",
+      xyz="0.11215,0.04675,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FL_thigh [
+      label="FL_thigh\nFL_thigh_joint • axis 0 1 0\n-1.5708..3.4907 rad • 23.7 Nm • 30.1 rad/s\nmass 1.152 kg",
+      kind="go2_joint",
+      parent="FL_hip",
+      frame="FL_thigh",
+      joint_name="FL_thigh_joint",
+      xyz="0,0.0955,0",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-1.5708",
+      upper="3.4907",
+      effort="23.7",
+      velocity="30.1",
+      box="0.097,0.073,0.278",
+      mass="1.152",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FL_thigh_rotor [
+      label="FL_thigh_rotor\nfixed • FL_thigh_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="FL_hip",
+      frame="FL_thigh_rotor",
+      joint_name="FL_thigh_rotor_joint",
+      xyz="0,-0.00015,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FL_calf [
+      label="FL_calf\nFL_calf_joint • axis 0 1 0\n-2.7227..-0.83776 rad • 45.43 Nm • 15.70 rad/s\nmass 0.154 kg",
+      kind="go2_joint",
+      parent="FL_thigh",
+      frame="FL_calf",
+      joint_name="FL_calf_joint",
+      xyz="0,0,-0.213",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-2.7227",
+      upper="-0.83776",
+      effort="45.43",
+      velocity="15.70",
+      box="0.058,0.040,0.267",
+      mass="0.154",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FL_calflower [
+      label="FL_calflower\nfixed • FL_calflower_joint\ncollision-only frame",
+      kind="link",
+      parent="FL_calf",
+      frame="FL_calflower",
+      joint_name="FL_calflower_joint",
+      xyz="0.020,0,-0.148",
+      rpy="0,0.05,0",
+      geometry="none",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FL_calflower1 [
+      label="FL_calflower1\nfixed • FL_calflower1_joint\ncollision-only frame",
+      kind="link",
+      parent="FL_calflower",
+      frame="FL_calflower1",
+      joint_name="FL_calflower1_joint",
+      xyz="-0.01,0,-0.04",
+      rpy="0,0.48,0",
+      geometry="none",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FL_calf_rotor [
+      label="FL_calf_rotor\nfixed • FL_calf_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="FL_thigh",
+      frame="FL_calf_rotor",
+      joint_name="FL_calf_rotor_joint",
+      xyz="0,-0.03235,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FL_foot [
+      label="FL_foot\nfixed • FL_foot_joint\n0.04 kg • mesh foot.dae",
+      kind="link",
+      parent="FL_calf",
+      frame="FL_foot",
+      joint_name="FL_foot_joint",
+      xyz="0,0,-0.213",
+      box="0.045,0.040,0.039",
+      mass="0.04",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+  }
+
+  subgraph cluster_fr_leg {
+    label="Front-right leg (3-DoF)";
+    style="rounded,dashed";
+    color="#fdba74";
+    fontcolor="#9a3412";
+    fontname="Helvetica";
+    fontsize=11;
+
+    FR_hip [
+      label="FR_hip\nFR_hip_joint • axis 1 0 0\n-1.0472..1.0472 rad • 23.7 Nm • 30.1 rad/s\nmass 0.678 kg",
+      kind="go2_joint",
+      parent="base",
+      frame="FR_hip",
+      joint_name="FR_hip_joint",
+      xyz="0.1934,-0.0465,0",
+      rpy="0,0,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-1.0472",
+      upper="1.0472",
+      effort="23.7",
+      velocity="30.1",
+      box="0.118,0.076,0.099",
+      mass="0.678",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FR_hip_rotor [
+      label="FR_hip_rotor\nfixed • FR_hip_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="base",
+      frame="FR_hip_rotor",
+      joint_name="FR_hip_rotor_joint",
+      xyz="0.11215,-0.04675,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FR_thigh [
+      label="FR_thigh\nFR_thigh_joint • axis 0 1 0\n-1.5708..3.4907 rad • 23.7 Nm • 30.1 rad/s\nmass 1.152 kg",
+      kind="go2_joint",
+      parent="FR_hip",
+      frame="FR_thigh",
+      joint_name="FR_thigh_joint",
+      xyz="0,-0.0955,0",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-1.5708",
+      upper="3.4907",
+      effort="23.7",
+      velocity="30.1",
+      box="0.097,0.073,0.278",
+      mass="1.152",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FR_thigh_rotor [
+      label="FR_thigh_rotor\nfixed • FR_thigh_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="FR_hip",
+      frame="FR_thigh_rotor",
+      joint_name="FR_thigh_rotor_joint",
+      xyz="0,0.00015,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FR_calf [
+      label="FR_calf\nFR_calf_joint • axis 0 1 0\n-2.7227..-0.83776 rad • 45.43 Nm • 15.70 rad/s\nmass 0.154 kg",
+      kind="go2_joint",
+      parent="FR_thigh",
+      frame="FR_calf",
+      joint_name="FR_calf_joint",
+      xyz="0,0,-0.213",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-2.7227",
+      upper="-0.83776",
+      effort="45.43",
+      velocity="15.70",
+      box="0.058,0.040,0.267",
+      mass="0.154",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FR_calflower [
+      label="FR_calflower\nfixed • FR_calflower_joint\ncollision-only frame",
+      kind="link",
+      parent="FR_calf",
+      frame="FR_calflower",
+      joint_name="FR_calflower_joint",
+      xyz="0.020,0,-0.148",
+      rpy="0,0.05,0",
+      geometry="none",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FR_calflower1 [
+      label="FR_calflower1\nfixed • FR_calflower1_joint\ncollision-only frame",
+      kind="link",
+      parent="FR_calflower",
+      frame="FR_calflower1",
+      joint_name="FR_calflower1_joint",
+      xyz="-0.01,0,-0.04",
+      rpy="0,0.48,0",
+      geometry="none",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FR_calf_rotor [
+      label="FR_calf_rotor\nfixed • FR_calf_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="FR_thigh",
+      frame="FR_calf_rotor",
+      joint_name="FR_calf_rotor_joint",
+      xyz="0,0.03235,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    FR_foot [
+      label="FR_foot\nfixed • FR_foot_joint\n0.04 kg • mesh foot.dae",
+      kind="link",
+      parent="FR_calf",
+      frame="FR_foot",
+      joint_name="FR_foot_joint",
+      xyz="0,0,-0.213",
+      box="0.045,0.040,0.039",
+      mass="0.04",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+  }
+
+  subgraph cluster_rl_leg {
+    label="Rear-left leg (3-DoF)";
+    style="rounded,dashed";
+    color="#fdba74";
+    fontcolor="#9a3412";
+    fontname="Helvetica";
+    fontsize=11;
+
+    RL_hip [
+      label="RL_hip\nRL_hip_joint • axis 1 0 0\n-1.0472..1.0472 rad • 23.7 Nm • 30.1 rad/s\nmass 0.678 kg",
+      kind="go2_joint",
+      parent="base",
+      frame="RL_hip",
+      joint_name="RL_hip_joint",
+      xyz="-0.1934,0.0465,0",
+      rpy="0,0,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-1.0472",
+      upper="1.0472",
+      effort="23.7",
+      velocity="30.1",
+      box="0.118,0.076,0.099",
+      mass="0.678",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RL_hip_rotor [
+      label="RL_hip_rotor\nfixed • RL_hip_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="base",
+      frame="RL_hip_rotor",
+      joint_name="RL_hip_rotor_joint",
+      xyz="-0.11215,0.04675,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RL_thigh [
+      label="RL_thigh\nRL_thigh_joint • axis 0 1 0\n-0.5236..4.5379 rad • 23.7 Nm • 30.1 rad/s\nmass 1.152 kg",
+      kind="go2_joint",
+      parent="RL_hip",
+      frame="RL_thigh",
+      joint_name="RL_thigh_joint",
+      xyz="0,0.0955,0",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-0.5236",
+      upper="4.5379",
+      effort="23.7",
+      velocity="30.1",
+      box="0.097,0.073,0.278",
+      mass="1.152",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RL_thigh_rotor [
+      label="RL_thigh_rotor\nfixed • RL_thigh_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="RL_hip",
+      frame="RL_thigh_rotor",
+      joint_name="RL_thigh_rotor_joint",
+      xyz="0,-0.00015,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RL_calf [
+      label="RL_calf\nRL_calf_joint • axis 0 1 0\n-2.7227..-0.83776 rad • 45.43 Nm • 15.70 rad/s\nmass 0.154 kg",
+      kind="go2_joint",
+      parent="RL_thigh",
+      frame="RL_calf",
+      joint_name="RL_calf_joint",
+      xyz="0,0,-0.213",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-2.7227",
+      upper="-0.83776",
+      effort="45.43",
+      velocity="15.70",
+      box="0.058,0.040,0.267",
+      mass="0.154",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RL_calflower [
+      label="RL_calflower\nfixed • RL_calflower_joint\ncollision-only frame",
+      kind="link",
+      parent="RL_calf",
+      frame="RL_calflower",
+      joint_name="RL_calflower_joint",
+      xyz="0.020,0,-0.148",
+      rpy="0,0.05,0",
+      geometry="none",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RL_calflower1 [
+      label="RL_calflower1\nfixed • RL_calflower1_joint\ncollision-only frame",
+      kind="link",
+      parent="RL_calflower",
+      frame="RL_calflower1",
+      joint_name="RL_calflower1_joint",
+      xyz="-0.01,0,-0.04",
+      rpy="0,0.48,0",
+      geometry="none",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RL_calf_rotor [
+      label="RL_calf_rotor\nfixed • RL_calf_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="RL_thigh",
+      frame="RL_calf_rotor",
+      joint_name="RL_calf_rotor_joint",
+      xyz="0,-0.03235,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RL_foot [
+      label="RL_foot\nfixed • RL_foot_joint\n0.04 kg • mesh foot.dae",
+      kind="link",
+      parent="RL_calf",
+      frame="RL_foot",
+      joint_name="RL_foot_joint",
+      xyz="0,0,-0.213",
+      box="0.045,0.040,0.039",
+      mass="0.04",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+  }
+
+  subgraph cluster_rr_leg {
+    label="Rear-right leg (3-DoF)";
+    style="rounded,dashed";
+    color="#fdba74";
+    fontcolor="#9a3412";
+    fontname="Helvetica";
+    fontsize=11;
+
+    RR_hip [
+      label="RR_hip\nRR_hip_joint • axis 1 0 0\n-1.0472..1.0472 rad • 23.7 Nm • 30.1 rad/s\nmass 0.678 kg",
+      kind="go2_joint",
+      parent="base",
+      frame="RR_hip",
+      joint_name="RR_hip_joint",
+      xyz="-0.1934,-0.0465,0",
+      rpy="0,0,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="-1.0472",
+      upper="1.0472",
+      effort="23.7",
+      velocity="30.1",
+      box="0.118,0.076,0.099",
+      mass="0.678",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RR_hip_rotor [
+      label="RR_hip_rotor\nfixed • RR_hip_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="base",
+      frame="RR_hip_rotor",
+      joint_name="RR_hip_rotor_joint",
+      xyz="-0.11215,-0.04675,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RR_thigh [
+      label="RR_thigh\nRR_thigh_joint • axis 0 1 0\n-0.5236..4.5379 rad • 23.7 Nm • 30.1 rad/s\nmass 1.152 kg",
+      kind="go2_joint",
+      parent="RR_hip",
+      frame="RR_thigh",
+      joint_name="RR_thigh_joint",
+      xyz="0,-0.0955,0",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-0.5236",
+      upper="4.5379",
+      effort="23.7",
+      velocity="30.1",
+      box="0.097,0.073,0.278",
+      mass="1.152",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RR_thigh_rotor [
+      label="RR_thigh_rotor\nfixed • RR_thigh_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="RR_hip",
+      frame="RR_thigh_rotor",
+      joint_name="RR_thigh_rotor_joint",
+      xyz="0,0.00015,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RR_calf [
+      label="RR_calf\nRR_calf_joint • axis 0 1 0\n-2.7227..-0.83776 rad • 45.43 Nm • 15.70 rad/s\nmass 0.154 kg",
+      kind="go2_joint",
+      parent="RR_thigh",
+      frame="RR_calf",
+      joint_name="RR_calf_joint",
+      xyz="0,0,-0.213",
+      rpy="0,0,0",
+      axis="0,1,0",
+      joint_type="revolute",
+      lower="-2.7227",
+      upper="-0.83776",
+      effort="45.43",
+      velocity="15.70",
+      box="0.058,0.040,0.267",
+      mass="0.154",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RR_calflower [
+      label="RR_calflower\nfixed • RR_calflower_joint\ncollision-only frame",
+      kind="link",
+      parent="RR_calf",
+      frame="RR_calflower",
+      joint_name="RR_calflower_joint",
+      xyz="0.020,0,-0.148",
+      rpy="0,0.05,0",
+      geometry="none",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RR_calflower1 [
+      label="RR_calflower1\nfixed • RR_calflower1_joint\ncollision-only frame",
+      kind="link",
+      parent="RR_calflower",
+      frame="RR_calflower1",
+      joint_name="RR_calflower1_joint",
+      xyz="-0.01,0,-0.04",
+      rpy="0,0.48,0",
+      geometry="none",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RR_calf_rotor [
+      label="RR_calf_rotor\nfixed • RR_calf_rotor_joint\nmass 0.089 kg",
+      kind="link",
+      parent="RR_thigh",
+      frame="RR_calf_rotor",
+      joint_name="RR_calf_rotor_joint",
+      xyz="0,0.03235,0",
+      geometry="none",
+      mass="0.089",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    RR_foot [
+      label="RR_foot\nfixed • RR_foot_joint\n0.04 kg • mesh foot.dae",
+      kind="link",
+      parent="RR_calf",
+      frame="RR_foot",
+      joint_name="RR_foot_joint",
+      xyz="0,0,-0.213",
+      box="0.045,0.040,0.039",
+      mass="0.04",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+  }
+
+  subgraph cluster_control {
+    label="Control\n(ros2_control mock hardware)";
+    style="rounded,dashed";
+    color="#c4b5fd";
+    fontcolor="#5b21b6";
+    fontname="Helvetica";
+    fontsize=11;
+
+    go2_controller [
+      label="go2_controller\njoint_trajectory_controller\ncommand: position\nstate: position + velocity",
+      kind="ros_node",
+      pkg="controller_manager",
+      exec="spawner",
+      controller_type="joint_trajectory_controller/JointTrajectoryController",
+      controller_name="go2_controller",
+      fillcolor="#ede9fe",
+      color="#7c3aed"
+    ];
+  }
+
+  // Kinematic / TF tree (visual only; not DDS routing)
+  base -> Head_upper [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  Head_upper -> Head_lower [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base -> FL_hip [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base -> FL_hip_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FL_hip -> FL_thigh [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FL_hip -> FL_thigh_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FL_thigh -> FL_calf [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FL_calf -> FL_calflower [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FL_calflower -> FL_calflower1 [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FL_thigh -> FL_calf_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FL_calf -> FL_foot [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base -> FR_hip [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base -> FR_hip_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FR_hip -> FR_thigh [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FR_hip -> FR_thigh_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FR_thigh -> FR_calf [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FR_calf -> FR_calflower [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FR_calflower -> FR_calflower1 [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FR_thigh -> FR_calf_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  FR_calf -> FR_foot [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base -> RL_hip [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base -> RL_hip_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RL_hip -> RL_thigh [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RL_hip -> RL_thigh_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RL_thigh -> RL_calf [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RL_calf -> RL_calflower [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RL_calflower -> RL_calflower1 [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RL_thigh -> RL_calf_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RL_calf -> RL_foot [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base -> RR_hip [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base -> RR_hip_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RR_hip -> RR_thigh [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RR_hip -> RR_thigh_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RR_thigh -> RR_calf [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RR_calf -> RR_calflower [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RR_calflower -> RR_calflower1 [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RR_thigh -> RR_calf_rotor [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  RR_calf -> RR_foot [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base -> imu [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base -> radar [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  base -> front_camera [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+
+  // Joint command interfaces (position command, position + velocity state feedback)
+  go2_controller -> FL_hip [label="position", port="position"];
+  go2_controller -> FL_thigh [label="position", port="position"];
+  go2_controller -> FL_calf [label="position", port="position"];
+  go2_controller -> FR_hip [label="position", port="position"];
+  go2_controller -> FR_thigh [label="position", port="position"];
+  go2_controller -> FR_calf [label="position", port="position"];
+  go2_controller -> RL_hip [label="position", port="position"];
+  go2_controller -> RL_thigh [label="position", port="position"];
+  go2_controller -> RL_calf [label="position", port="position"];
+  go2_controller -> RR_hip [label="position", port="position"];
+  go2_controller -> RR_thigh [label="position", port="position"];
+  go2_controller -> RR_calf [label="position", port="position"];
+}

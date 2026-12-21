@@ -1,0 +1,185 @@
+// AscTec Hummingbird quadrotor (rotors_description hummingbird_base.xacro).
+// Reference: ethz-asl/rotors_simulator (Apache-2.0). Link masses, rotor
+// transforms, axes, and fixed IMU joint match the expanded xacro with
+// namespace:=hummingbird and Gazebo-only plugins omitted.
+digraph hummingbird {
+  graph [bgcolor="white", rankdir=LR, pad="0.2", nodesep="0.30", ranksep="0.40", fontname="Helvetica"];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fontcolor="#111827", color="#4b5563", fillcolor="#f8fafc", penwidth=1.2];
+  edge  [fontname="Helvetica", fontsize=9, fontcolor="#1f2937", color="#374151", penwidth=1.2, arrowsize=0.7];
+
+  subgraph cluster_body {
+    label="Body / TF base\n(rotors_description)";
+    style="rounded,dashed";
+    color="#94a3b8";
+    fontcolor="#334155";
+    fontname="Helvetica";
+    fontsize=11;
+
+    "hummingbird/base_link" [
+      label="hummingbird/base_link\nfloating-base root frame",
+      kind="link",
+      frame="hummingbird/base_link",
+      geometry="none",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+
+    "hummingbird/base_link_inertia" [
+      label="hummingbird/base_link_inertia\nfixed • hummingbird/base_joint\n0.68 kg • mesh hummingbird.dae",
+      kind="link",
+      parent="hummingbird/base_link",
+      frame="hummingbird/base_link_inertia",
+      joint_name="hummingbird/base_joint",
+      xyz="0,0,0",
+      rpy="0,0,0",
+      box="0.462,0.460,0.086",
+      mass="0.68",
+      fillcolor="#dbeafe",
+      color="#2563eb"
+    ];
+  }
+
+  subgraph cluster_actuators {
+    label="4 vertical rotors\n(ros2_control mock hardware)";
+    style="rounded,dashed";
+    color="#fdba74";
+    fontcolor="#9a3412";
+    fontname="Helvetica";
+    fontsize=11;
+
+    "hummingbird/rotor_0" [
+      label="hummingbird/rotor_0\nhummingbird/rotor_0_joint • continuous • axis Z\ncw (front) • r 0.100 m • 0.009 kg",
+      kind="hummingbird_rotor",
+      parent="hummingbird/base_link",
+      frame="hummingbird/rotor_0",
+      joint_name="hummingbird/rotor_0_joint",
+      xyz="0.17,0,0.01",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="continuous",
+      geometry="cylinder",
+      radius="0.1",
+      length="0.005",
+      mass="0.009",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    "hummingbird/rotor_1" [
+      label="hummingbird/rotor_1\nhummingbird/rotor_1_joint • continuous • axis Z\nccw (left) • r 0.100 m • 0.009 kg",
+      kind="hummingbird_rotor",
+      parent="hummingbird/base_link",
+      frame="hummingbird/rotor_1",
+      joint_name="hummingbird/rotor_1_joint",
+      xyz="0,0.17,0.01",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="continuous",
+      geometry="cylinder",
+      radius="0.1",
+      length="0.005",
+      mass="0.009",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    "hummingbird/rotor_2" [
+      label="hummingbird/rotor_2\nhummingbird/rotor_2_joint • continuous • axis Z\ncw (back) • r 0.100 m • 0.009 kg",
+      kind="hummingbird_rotor",
+      parent="hummingbird/base_link",
+      frame="hummingbird/rotor_2",
+      joint_name="hummingbird/rotor_2_joint",
+      xyz="-0.17,0,0.01",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="continuous",
+      geometry="cylinder",
+      radius="0.1",
+      length="0.005",
+      mass="0.009",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+
+    "hummingbird/rotor_3" [
+      label="hummingbird/rotor_3\nhummingbird/rotor_3_joint • continuous • axis Z\nccw (right) • r 0.100 m • 0.009 kg",
+      kind="hummingbird_rotor",
+      parent="hummingbird/base_link",
+      frame="hummingbird/rotor_3",
+      joint_name="hummingbird/rotor_3_joint",
+      xyz="0,-0.17,0.01",
+      rpy="0,0,0",
+      axis="0,0,1",
+      joint_type="continuous",
+      geometry="cylinder",
+      radius="0.1",
+      length="0.005",
+      mass="0.009",
+      fillcolor="#ffedd5",
+      color="#ea580c"
+    ];
+  }
+
+  subgraph cluster_sensors {
+    label="IMU frame\n(ADIS16448, no ROS 2 driver upstream)";
+    style="rounded,dashed";
+    color="#86efac";
+    fontcolor="#166534";
+    fontname="Helvetica";
+    fontsize=11;
+
+    "hummingbird/imu_link" [
+      label="hummingbird/imu_link\nrevolute (upstream locked, 0 limits)\nADIS16448 • 0.015 kg",
+      kind="link",
+      parent="hummingbird/base_link",
+      frame="hummingbird/imu_link",
+      joint_name="hummingbird/imu_joint",
+      xyz="0,0,0",
+      rpy="0,0,0",
+      axis="1,0,0",
+      joint_type="revolute",
+      lower="0",
+      upper="0",
+      effort="0",
+      velocity="0",
+      geometry="none",
+      mass="0.015",
+      fillcolor="#dcfce7",
+      color="#16a34a"
+    ];
+  }
+
+  subgraph cluster_control {
+    label="Control\n(ros2_control mock hardware)";
+    style="rounded,dashed";
+    color="#c4b5fd";
+    fontcolor="#5b21b6";
+    fontname="Helvetica";
+    fontsize=11;
+
+    hummingbird_controller [
+      label="hummingbird_controller\nforward_command_controller\ncommand: velocity × 4 rotors\nstate: position + velocity",
+      kind="hummingbird_controller",
+      pkg="controller_manager",
+      exec="spawner",
+      controller_type="forward_command_controller/ForwardCommandController",
+      controller_name="hummingbird_controller",
+      fillcolor="#ede9fe",
+      color="#7c3aed"
+    ];
+  }
+
+  // Kinematic / TF tree (visual only; not DDS routing)
+  "hummingbird/base_link" -> "hummingbird/base_link_inertia" [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  "hummingbird/base_link" -> "hummingbird/rotor_0" [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  "hummingbird/base_link" -> "hummingbird/rotor_1" [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  "hummingbird/base_link" -> "hummingbird/rotor_2" [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  "hummingbird/base_link" -> "hummingbird/rotor_3" [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+  "hummingbird/base_link" -> "hummingbird/imu_link" [kind="kinematic", style="dashed", color="#94a3b8", arrowhead=none];
+
+  // Joint command interfaces (velocity command, position + velocity state feedback)
+  hummingbird_controller -> "hummingbird/rotor_0" [label="velocity", port="velocity"];
+  hummingbird_controller -> "hummingbird/rotor_1" [label="velocity", port="velocity"];
+  hummingbird_controller -> "hummingbird/rotor_2" [label="velocity", port="velocity"];
+  hummingbird_controller -> "hummingbird/rotor_3" [label="velocity", port="velocity"];
+}

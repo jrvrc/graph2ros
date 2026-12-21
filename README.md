@@ -144,7 +144,7 @@ three or more revolute position-controlled joints default to `rankdir=TB`.
 
 ## Tested Open-Source Robots
 
-Each example below is validated against an upstream open-source ROS 2 robot description (`xacro` expansion, kinematic/TF tree, `<ros2_control>` interfaces, and controllers). Click any robot name for its DOT source, parity notes, and attribution. Click a graph preview (or the link below it) to open the full-size SVG.
+Each example below is validated against an upstream open-source robot description (`xacro` expansion, kinematic/TF tree, and, where upstream provides them, `<ros2_control>` interfaces and controllers). Click any robot name for its DOT source, parity notes, and attribution. Click any graph preview (or the link below it) to open the full-size SVG.
 
 | Robot | `graph2ros` Graph (DOT → SVG) |
 | :--- | :---: |
@@ -152,13 +152,17 @@ Each example below is validated against an upstream open-source ROS 2 robot desc
 | **[TurtleBot3 Waffle Pi](examples/turtlebot3_waffle_pi/README.md)**<br>Diff-drive • LiDAR + IMU + Camera • Apache-2.0<br><br><img src="docs/assets/turtlebot3_waffle_pi_robot.png" width="260" alt="TurtleBot3 Waffle Pi"><br><sub>Rendered from upstream visual STL meshes</sub> | <a href="docs/assets/turtlebot3_waffle_pi_graph.svg"><img src="docs/assets/turtlebot3_waffle_pi_graph.svg" width="540" alt="TurtleBot3 Waffle Pi DOT graph"></a><br>[View full-size SVG](docs/assets/turtlebot3_waffle_pi_graph.svg) |
 | **[Universal Robots UR5e](examples/ur5e/README.md)**<br>6-DoF arm • revolute chain + limits • BSD-3-Clause<br><br><img src="docs/assets/ur5e_robot.png" width="260" alt="UR5e 6-DoF arm"><br><sub>Rendered from upstream visual Collada meshes</sub> | <a href="docs/assets/ur5e_graph.svg"><img src="docs/assets/ur5e_graph.svg" width="540" alt="UR5e DOT graph"></a><br>[View full-size SVG](docs/assets/ur5e_graph.svg) |
 | **[Unitree G1 23-DoF](examples/unitree_g1/README.md)**<br>Humanoid • 23 revolute joints (legs, waist, arms) • BSD-3-Clause<br><br><img src="docs/assets/unitree_g1_robot.png" width="260" alt="Unitree G1 23-DoF humanoid"><br><sub>Rendered from upstream visual STL meshes</sub> | <a href="docs/assets/unitree_g1_graph.svg"><img src="docs/assets/unitree_g1_graph.svg" width="540" alt="Unitree G1 DOT graph"></a><br>[View full-size SVG](docs/assets/unitree_g1_graph.svg) |
+| **[Unitree Go2](examples/unitree_go2/README.md)**<br>Quadruped • 12 revolute joints (4×3-DoF legs) • BSD-3-Clause<br><br><img src="docs/assets/unitree_go2_robot.png" width="260" alt="Unitree Go2 quadruped"><br><sub>Rendered from upstream visual Collada meshes</sub> | <a href="docs/assets/unitree_go2_graph.svg"><img src="docs/assets/unitree_go2_graph.svg" width="540" alt="Unitree Go2 DOT graph"></a><br>[View full-size SVG](docs/assets/unitree_go2_graph.svg) |
+| **[AscTec Hummingbird](examples/asctec_hummingbird/README.md)**<br>Quadrotor • 4 continuous rotors + IMU • Apache-2.0<br><br><img src="docs/assets/asctec_hummingbird_robot.png" width="260" alt="AscTec Hummingbird quadrotor"><br><sub>Rendered from upstream visual Collada meshes</sub> | <a href="docs/assets/asctec_hummingbird_graph.svg"><img src="docs/assets/asctec_hummingbird_graph.svg" width="540" alt="AscTec Hummingbird DOT graph"></a><br>[View full-size SVG](docs/assets/asctec_hummingbird_graph.svg) |
 
 The example robot PNGs were rendered locally with VTK from the expanded upstream
 URDF **visual** geometry only — primitive visuals for DiffBot, visual STL meshes
-for TurtleBot3 and Unitree G1, and visual Collada `.dae` meshes with their
-embedded material colors for UR5e — using smooth normals, studio lighting,
-anti-aliasing, and a soft ground shadow. No upstream URDFs, meshes, photos, or
-screenshots are vendored; upstream collision geometry is not rendered. See
+for TurtleBot3 and Unitree G1, and visual Collada `.dae` meshes for UR5e,
+Unitree Go2, and the AscTec Hummingbird (using embedded material colors for
+UR5e and Go2, and upstream Gazebo Red/Blue rotor materials for the Hummingbird)
+— using smooth normals, studio lighting, anti-aliasing, and a soft ground
+shadow. No upstream URDFs, meshes, photos, or screenshots are vendored;
+upstream collision geometry is not rendered. See
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for upstream repository
 attribution, pinned commits, and licenses. The documentation graph SVGs use an
 explicit white background and dark text so they remain readable on GitHub light

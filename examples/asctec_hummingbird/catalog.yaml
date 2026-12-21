@@ -1,0 +1,37 @@
+# AscTec Hummingbird example catalog overrides.
+# Defines a continuous vertical rotor actuator with mock hardware exposing a
+# velocity command and position + velocity state feedback, plus a
+# forward_command_controller wrapper kind that carries the four rotor joints as
+# a YAML list. Upstream rotors_description has no <ros2_control> or ROS 2
+# controller configuration; this mock interface supplies static ROS 2 artifacts.
+version: 1
+
+kinds:
+  hummingbird_rotor:
+    category: actuator
+    frame: "{name}"
+    urdf:
+      joint_type: continuous
+      axis: [0.0, 0.0, 1.0]
+      geometry: cylinder
+      radius: 0.1
+      length: 0.005
+      mass: 0.009
+    ros2_control:
+      hardware_plugin: mock_components/GenericSystem
+      command_interfaces: [velocity]
+      state_interfaces: [position, velocity]
+    inputs:
+      velocity:
+        interface: velocity
+        unit: rad/s
+
+  hummingbird_controller:
+    category: node
+    default_params:
+      joints:
+        - hummingbird/rotor_0_joint
+        - hummingbird/rotor_1_joint
+        - hummingbird/rotor_2_joint
+        - hummingbird/rotor_3_joint
+      interface_name: velocity

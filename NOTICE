@@ -41,8 +41,9 @@ installed as a core dependency):
 
 Example robot graphs reference upstream open-source descriptions
 (ros2_control_demos Apache-2.0, ROBOTIS TurtleBot3 Apache-2.0,
-Universal Robots ROS 2 Description BSD-3-Clause, and Unitree G1
-unitree_ros BSD-3-Clause). No upstream URDFs, meshes, or
+Universal Robots ROS 2 Description BSD-3-Clause, Unitree G1 and Go2
+unitree_ros BSD-3-Clause, and AscTec Hummingbird rotors_simulator
+Apache-2.0). No upstream URDFs, meshes, or
 source code are vendored. Documentation robot PNGs were rendered locally from
 upstream URDF visual geometry with system VTK (BSD-3-Clause, temporary
 documentation tooling and not a graph2ros dependency); see

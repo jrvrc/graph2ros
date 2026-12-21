@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Unitree G1 23-DoF humanoid example (`examples/unitree_g1`) validated against
   `unitree_ros` `g1_23dof_mode_10.urdf`, with rendered robot PNG and DOT graph SVG.
+- Unitree Go2 quadruped example (`examples/unitree_go2`) validated against
+  `unitree_ros` `go2_description.urdf` (42 links, 41 joints), with rendered
+  robot PNG and DOT graph SVG.
+- AscTec Hummingbird quadrotor example (`examples/asctec_hummingbird`) validated
+  against `rotors_simulator` `hummingbird_base.xacro` (7 links, 6 joints,
+  4 continuous rotors), with rendered robot PNG and DOT graph SVG.
 
 ## [0.1.0] - 2026-12-20
 

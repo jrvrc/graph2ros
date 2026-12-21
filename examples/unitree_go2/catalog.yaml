@@ -1,0 +1,25 @@
+# Unitree Go2 example catalog overrides.
+# Defines a revolute quadruped leg-joint actuator with mock hardware exposing
+# the JTC interface set used by this example: position command and position +
+# velocity state feedback. Upstream go2_description.urdf defines no
+# <ros2_control> blocks; this mock interface supplies static ROS 2 artifacts.
+version: 1
+
+kinds:
+  go2_joint:
+    category: actuator
+    frame: "{name}"
+    urdf:
+      joint_type: revolute
+      axis: [0.0, 1.0, 0.0]
+      geometry: box
+      size: [0.08, 0.08, 0.12]
+      mass: 1.0
+    ros2_control:
+      hardware_plugin: mock_components/GenericSystem
+      command_interfaces: [position]
+      state_interfaces: [position, velocity]
+    inputs:
+      position:
+        interface: position
+        unit: rad
