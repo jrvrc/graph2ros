@@ -5,6 +5,8 @@
 [![Python versions](https://img.shields.io/pypi/pyversions/graph2ros)](https://pypi.org/project/graph2ros/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
+**Main repository:** [github.com/jrvrc/graph2ros](https://github.com/jrvrc/graph2ros)
+
 `graph2ros` compiles a declarative **Graphviz DOT** description of a robot into
 a validated **Graph IR** (`robot_manifest.json`), generates standard **ROS 2**
 artifacts, and computes/applies **live reconcile plans** between two snapshots.
